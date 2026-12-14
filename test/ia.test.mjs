@@ -51,3 +51,9 @@ test('validar rechaza formato malo', () => {
 test('temática desconocida cae en cultura-general', () => {
   const r = validar(ok({ tematica: 'inventada' }), permitidas, slugs); assert.ok(r.ok); assert.equal(r.q.tematica, 'cultura-general');
 });
+import { systemVerificador } from '../supabase/functions/ia/juegos/cien_mexicanos.ts';
+test('el verificador sin fuentes no descarta por falta de fuentes', () => {
+  assert.match(systemVerificador(false), /NO descartes por falta de fuentes/);
+  assert.doesNotMatch(systemVerificador(false), /no se apoyen en las fuentes/);
+  assert.match(systemVerificador(true), /no se apoyen en las fuentes/);
+});

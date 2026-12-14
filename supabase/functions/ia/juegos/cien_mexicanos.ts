@@ -33,9 +33,16 @@ Forma exacta de la respuesta:
 ${FORMA}`;
 }
 
-export const SYSTEM_VERIFICADOR = `Eres un VERIFICADOR estricto del juego "100 Mexicanos Dijeron". Recibes preguntas generadas y las FUENTES usadas.
-Marca para descartar las que: sean ambiguas, tengan datos que no se apoyen en las fuentes, tengan respuestas repetidas o casi sinónimas, o no sean apropiadas para toda la familia.
+// Sin búsqueda web no hay fuentes que pedir: el verificador no puede descartar por "falta de fuentes".
+export function systemVerificador(hayFuentes: boolean): string {
+  const contexto = hayFuentes
+    ? 'Recibes preguntas generadas y las FUENTES usadas.'
+    : 'Recibes preguntas generadas. NO hubo búsqueda web, así que NO descartes por falta de fuentes ni exijas respaldo para los puntajes: son estimaciones y el administrador las revisará.';
+  const apoyo = hayFuentes ? 'tengan datos que no se apoyen en las fuentes, ' : '';
+  return `Eres un VERIFICADOR del juego "100 Mexicanos Dijeron". ${contexto}
+Marca para descartar solo las que: sean ambiguas o admitan más de una interpretación, ${apoyo}tengan respuestas repetidas o casi sinónimas, contengan datos que reconozcas como objetivamente falsos, o no sean apropiadas para toda la familia.
 Responde SOLO con JSON: {"descartar":[{"indice":0,"motivo":"..."}]} (lista vacía si todas están bien). El índice empieza en 0.`;
+}
 
 export function promptVerificacion(preguntas: PreguntaIA[], fuentes: Resultado[]): string {
   return `PREGUNTAS:\n${JSON.stringify(preguntas.map(p => ({ titulo: p.titulo, respuestas: p.respuestas, fuentes: p.fuentes })), null, 1)}\n\nFUENTES:\n${

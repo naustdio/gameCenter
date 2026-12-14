@@ -142,7 +142,7 @@ const acciones: Record<string, (b: any, userId: string) => Promise<unknown>> = {
       }
       if (b.verificar !== false && validas.length) {
         try {
-          const v = extraerJson(await llamar(prov as Proveedor, llave, juego.SYSTEM_VERIFICADOR, juego.promptVerificacion(validas, fuentes), 90_000, sesion));
+          const v = extraerJson(await llamar(prov as Proveedor, llave, juego.systemVerificador(fuentes.length > 0), juego.promptVerificacion(validas, fuentes), 90_000, sesion));
           const fuera = new Map<number, string>((v.descartar ?? []).map((d: any) => [Number(d.indice), String(d.motivo ?? 'verificador')]));
           validas = validas.filter((q, i) => { if (fuera.has(i)) { descartadas.push({ titulo: q.titulo, motivo: 'verificador: ' + fuera.get(i) }); return false; } return true; });
         } catch { /* si el verificador falla se conservan las válidas: igual entran como pendientes */ }
