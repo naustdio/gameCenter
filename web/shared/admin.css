@@ -1,0 +1,12 @@
+/* Game Center · componentes de las pantallas de administración (compartidos por el panel general y la de cada juego). */
+    .tabs { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin:12px 0; }
+    .tabs .btn.activa { background:var(--dorado); color:#111; }
+    .tarjeta { background:#0007; border:2px solid #fff3; border-radius:12px; padding:12px 16px; display:grid; gap:6px; }
+    .tarjeta h3 { margin:0; font-size:1.1rem; } .tarjeta ol { margin:0; padding-left:22px; }
+    .chips { display:flex; gap:6px; flex-wrap:wrap; } .chip { background:var(--azul2); border-radius:999px; padding:2px 10px; font-size:.85rem; }
+    .acciones { display:flex; gap:8px; flex-wrap:wrap; }
+    .lista { display:grid; gap:10px; } .fila5 { display:grid; grid-template-columns:1fr 90px; gap:8px; }
+    .filtros { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+    .filtros input, .filtros select { width:auto; min-width:220px; }
+    #msg { text-align:center; min-height:1.4em; } #msg.error { color:#ffb3b3; } #msg.ok { color:#b8f5b8; }
+  

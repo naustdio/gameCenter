@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administrar banco — 100 Mexicanos</title>
+  <link rel="stylesheet" href="../../shared/gc.css">
+  <link rel="stylesheet" href="../../shared/admin.css">
+  <link rel="stylesheet" href="css/juego.css">
+</head>
+<body>
+<section id="acceso" class="pantalla activa">
+  <h2>Administrar banco</h2>
+  <form id="form-login" class="panel ancho">
+    <label>Correo de administrador<input name="email" type="email" required autocomplete="email"></label>
+    <div class="botones"><button class="btn grande">Enviarme el enlace</button><a class="btn" href="index.html">Volver al juego</a></div>
+    <p id="login-msg" class="aviso"></p>
+  </form>
+</section>
+
+<section id="panel" class="pantalla">
+  <h2>Administrar banco</h2>
+  <p style="text-align:center"><span id="quien"></span> · <button class="btn" id="btn-salir">Salir</button> <a class="btn" href="index.html">Volver al juego</a> <a class="btn" href="../../admin/">Game Center</a></p>
+  <div class="tabs" id="tabs">
+    <button class="btn" data-tab="pendiente">Pendientes</button>
+    <button class="btn" data-tab="aprobada">Aprobadas</button>
+    <button class="btn" data-tab="rechazada">Rechazadas</button>
+    <button class="btn" data-tab="nueva">Nueva pregunta</button>
+    <button class="btn" data-tab="ia">Generar con IA</button>
+  </div>
+  <p id="msg"></p>
+
+  <div id="vista-lista">
+    <div class="filtros">
+      <input id="f-texto" placeholder="Buscar en el título">
+      <select id="f-tematica"><option value="">Todas las temáticas</option></select>
+    </div>
+    <p id="conteo" style="text-align:center"></p>
+    <div id="lista" class="lista"></div>
+  </div>
+
+  <div id="vista-ia" class="lista" hidden>
+    <p style="text-align:center">Los proveedores de IA y el buscador web se configuran en la <a href="../../admin/" style="color:var(--dorado)">administración del Game Center</a>.</p>
+    <div class="panel ancho">
+      <h3>Reglas de generación — 100 Mexicanos <small id="reglas-version"></small></h3>
+      <form id="form-reglas" class="lista">
+        <textarea name="contenido" rows="14" style="width:100%;font:inherit;padding:8px;border-radius:8px"></textarea>
+        <div class="botones"><button class="btn">Guardar como nueva versión</button></div>
+      </form>
+    </div>
+
+    <div class="panel ancho">
+      <h3>Generar preguntas</h3>
+      <form id="form-gen" class="lista">
+        <div class="fila">
+          <label>Cantidad (1 a 10)<input name="n" type="number" min="1" max="10" value="5"></label>
+          <label>Proveedor<select name="proveedor_id" id="gen-prov"></select></label>
+        </div>
+        <fieldset><legend>Temáticas (ninguna = variadas)</legend><div id="gen-tematicas" class="chips"></div></fieldset>
+        <label class="check"><input type="checkbox" name="verificar" checked> Segunda pasada de verificación</label>
+        <div class="botones"><button class="btn grande" id="gen-btn">Generar</button></div>
+        <p id="gen-res"></p>
+      </form>
+    </div>
+  </div>
+
+  <form id="form-nueva" class="panel ancho" hidden>
+    <label>Pregunta<input name="titulo" required maxlength="300"></label>
+    <div id="resp" class="lista"></div>
+    <fieldset><legend>Temáticas</legend><div id="chk-tematicas" class="chips"></div>
+      <label>Nueva temática (opcional)<input name="nueva_tematica" maxlength="40"></label></fieldset>
+    <label class="check"><input type="checkbox" name="aprobar" checked> Aprobar al guardar (si no, queda pendiente)</label>
+    <div class="botones"><button class="btn grande">Guardar pregunta</button></div>
+  </form>
+</section>
+<script type="module" src="js/admin.js?v=4"></script>   <!-- súbele el número al cambiar admin.js para saltar la caché del navegador -->
+</body>
+</html>

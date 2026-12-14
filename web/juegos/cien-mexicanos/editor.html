@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mis preguntas</title>
+  <link rel="stylesheet" href="../../shared/gc.css">
+  <link rel="stylesheet" href="css/juego.css">
+  <style>.fila5{display:grid;grid-template-columns:1fr 90px;gap:8px}.lista{display:grid;gap:8px}.item{display:flex;justify-content:space-between;gap:8px;align-items:center;background:#0006;padding:8px 12px;border-radius:8px}</style>
+</head>
+<body>
+<section class="pantalla activa">
+  <h2>Mis preguntas</h2>
+  <form id="f" class="panel">
+    <label>Pregunta<input name="titulo" required></label>
+    <label>Categoría<input name="categoria" value="general"></label>
+    <div id="resp" class="lista"></div>
+    <p id="err" class="aviso" hidden></p>
+    <div class="botones"><button class="btn grande">Guardar pregunta</button></div>
+  </form>
+  <div class="panel" style="margin-top:16px">
+    <b id="cuenta"></b>
+    <div id="lista" class="lista"></div>
+    <div class="botones">
+      <button class="btn" id="exp">Exportar JSON</button>
+      <label class="btn">Importar JSON<input type="file" id="imp" accept=".json" hidden></label>
+      <a class="btn" href="index.html">Volver</a>
+    </div>
+  </div>
+</section>
+<script type="module">
+import { validarPregunta } from './js/questions.js';
+import { cargarCustom, guardarCustom } from './js/sources.js';
+const $ = s => document.querySelector(s);
+let qs = cargarCustom();
+$('#resp').innerHTML = [1,2,3,4,5].map(i => `<div class="fila5"><input name="t${i}" placeholder="Respuesta ${i}"><input name="p${i}" type="number" min="1" placeholder="Pts"></div>`).join('');
+function pintar() {
+  $('#cuenta').textContent = qs.length + ' pregunta(s) guardadas';
+  $('#lista').replaceChildren(...qs.map((q, i) => {
+    const d = document.createElement('div'); d.className = 'item';
+    const s = document.createElement('span'); s.textContent = q.titulo;
+    const b = document.createElement('button'); b.className = 'btn rojo'; b.textContent = 'Borrar';
+    b.onclick = () => { qs.splice(i, 1); guardarCustom(qs); pintar(); };
+    d.append(s, b); return d;
+  }));
+}
+$('#f').onsubmit = e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const q = { titulo: f.get('titulo').trim(), categoria: f.get('categoria').trim() || 'general',
+    respuestas: [1,2,3,4,5].map(i => ({ texto: (f.get('t'+i) || '').trim(), puntos: Number(f.get('p'+i)) })) };
+  const errs = validarPregunta(q);
+  $('#err').hidden = !errs.length; $('#err').textContent = errs.join(' · ');
+  if (errs.length) return;
+  qs.push(q); guardarCustom(qs); e.target.reset(); pintar();
+};
+$('#exp').onclick = () => {
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([JSON.stringify(qs, null, 1)], { type: 'application/json' })), download: 'mis-preguntas.json' });
+  a.click(); URL.revokeObjectURL(a.href);
+};
+$('#imp').onchange = async e => {
+  try {
+    const nuevas = JSON.parse(await e.target.files[0].text()).filter(q => validarPregunta(q).length === 0);
+    const have = new Set(qs.map(q => q.titulo));
+    qs.push(...nuevas.filter(q => !have.has(q.titulo))); guardarCustom(qs); pintar();
+  } catch { $('#err').hidden = false; $('#err').textContent = 'Archivo inválido'; }
+};
+pintar();
+</script>
+</body>
+</html>

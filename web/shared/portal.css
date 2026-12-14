@@ -1,0 +1,14 @@
+/* Game Center · página de inicio (catálogo). Usa los mismos tokens que los juegos (shared/gc.css). */
+.portal { max-width:1100px; margin:0 auto; padding:28px 16px 60px; }
+.portal h1 { text-align:center; color:var(--dorado); font-size:clamp(2.2rem,6vw,3.6rem); letter-spacing:.06em; margin:10px 0 4px; text-shadow:0 0 24px #0008; }
+.portal .lema { text-align:center; margin:0 0 30px; color:#fffc; font-size:1.15rem; }
+.catalogo { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 340px)); justify-content:center; gap:18px; }
+.juego-card { background:#0007; border:2px solid var(--dorado); border-radius:16px; padding:16px; display:grid; gap:10px; align-content:start; transition:transform .15s, box-shadow .15s; }
+.juego-card:hover { transform:translateY(-3px); box-shadow:0 8px 28px #0008; }
+.juego-card .portada { height:150px; display:flex; align-items:center; justify-content:center; background:var(--azul); border-radius:10px; overflow:hidden; }
+.juego-card .portada img { max-width:90%; max-height:90%; object-fit:contain; }
+.juego-card h2 { margin:0; text-align:left; font-size:1.3rem; }
+.juego-card p { margin:0; color:#fffc; min-height:3.6em; }
+.pie { text-align:center; margin-top:40px; font-size:.9rem; color:#fff9; }
+.pie a { color:var(--dorado); }
+.juego-card .btn { text-align:center; }

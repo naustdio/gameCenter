@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>100 Mexicanos Dijeron — Pantalla</title>
+  <link rel="stylesheet" href="../../shared/gc.css">
+  <link rel="stylesheet" href="css/juego.css">
+</head>
+<body class="vista-publica">
+<canvas id="confetti"></canvas>
+<div id="aviso" class="aviso-pantalla" hidden><div class="aviso-x"></div><div class="aviso-txt"></div></div>
+<button id="activar" class="btn grande">Haz clic para activar el sonido</button>
+
+<main id="espera" class="pantalla activa"><img class="logo" src="img/logo-100.png" alt=""><p>Esperando al anfitrión… <b id="sala"></b></p></main>
+
+<main id="juego" class="pantalla">
+  <header class="marcador"><div id="familias" class="familias"></div></header>
+  <div class="centro">
+    <small id="ronda"></small>
+    <div class="banco"><span>Banco</span><b id="banco">0</b></div>
+    <span id="mult" class="mult"></span>
+  </div>
+  <div id="robo" class="robo" hidden>¡Oportunidad de robo!</div>
+  <h2 id="pregunta" class="pregunta"></h2>
+  <ol id="tablero" class="tablero"></ol>
+  <div id="strikes" class="strikes"></div>
+  <div id="reloj" class="reloj" hidden></div>
+</main>
+
+<main id="final" class="pantalla">
+  <h2>¡Fin del juego!</h2>
+  <p id="ganador" class="ganador"></p>
+  <div id="resumen" class="panel"></div>
+</main>
+<script type="module" src="js/publico.js"></script>
+</body>
+</html>

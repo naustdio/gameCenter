@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>100 Mexicanos Dijeron</title>
+  <link rel="stylesheet" href="../../shared/gc.css">
+  <link rel="stylesheet" href="css/juego.css">
+</head>
+<body>
+<canvas id="confetti"></canvas>
+<div id="toast" class="toast" hidden></div>
+
+<section id="menu" class="pantalla activa">
+  <img class="logo" src="img/logo-100.png" alt="100 Mexicanos Dijeron">
+  <div class="botones">
+    <button class="btn grande" data-ir="config">Jugar</button>
+    <button class="btn grande" id="btn-continuar" hidden>Continuar partida</button>
+    <a class="btn grande" href="editor.html">Mis preguntas</a>
+    <a class="btn" href="admin.html">Administrar banco</a>
+    <a class="btn" href="../../">← Game Center</a>
+  </div>
+</section>
+
+<section id="config" class="pantalla">
+  <h2>Nueva partida</h2>
+  <form id="form-config" class="panel ancho">
+    <details open><summary>Equipos</summary>
+      <label>Número de equipos<select name="nEquipos"><option>2</option><option>3</option><option>4</option></select></label>
+      <div id="equipos" class="lista"></div>
+    </details>
+    <details open><summary>Reglas de la ronda</summary>
+      <div class="fila">
+        <label>Strikes por ronda<input name="strikes" type="number" min="1" max="5"></label>
+        <label>Segundos del temporizador<input name="segundos" type="number" min="5" max="120"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="robo"> Oportunidad de robo al llegar al máximo de strikes</label>
+      <div class="fila">
+        <label>La partida termina por
+          <select name="modo"><option value="rondas">Número de rondas</option><option value="puntos">Puntos para ganar</option></select>
+        </label>
+        <label id="l-rondas">Rondas (0 = sin fin)<input name="rondas" type="number" min="0" max="50"></label>
+        <label id="l-objetivo">Puntos para ganar<input name="objetivo" type="number" min="50" max="5000" step="50"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="tiempoCuentaStrike"> Si se acaba el tiempo, cuenta como strike</label>
+      <div class="fila">
+        <label>Multiplicador inicial<select name="mult"><option value="1">x1</option><option value="2">x2</option><option value="3">x3</option></select></label>
+        <label>Multiplicador de la última ronda<select name="multFinal"><option value="1">x1</option><option value="2">x2</option><option value="3">x3</option></select></label>
+      </div>
+    </details>
+    <details open><summary>Preguntas</summary>
+      <label class="check"><input type="checkbox" name="banco"><span>Banco del Game Center (<span id="n-banco">…</span>)</span></label>
+      <label class="check"><input type="checkbox" name="custom"><span>Mis preguntas (<span id="n-custom">0</span>)</span></label>
+      <fieldset><legend>Categorías (ninguna marcada = todas)</legend><div id="categorias" class="cats"></div></fieldset>
+      <label class="check"><input type="checkbox" name="verPregunta"> Mostrar la pregunta en la pantalla pública</label>
+      <button type="button" class="btn" id="btn-historial">Reiniciar historial de preguntas jugadas</button>
+    </details>
+    <details><summary>Sonido y apariencia</summary>
+      <label>Volumen <input name="volumen" type="range" min="0" max="100"></label>
+      <label class="check"><input type="checkbox" name="silencio"> Silenciar todo</label>
+      <label>Duración de los avisos en pantalla pública (segundos)<input name="avisoSeg" type="number" min="2" max="5" step="0.5"></label>
+      <label>El sonido se escucha en
+        <select name="donde"><option value="auto">Automático (pública si está abierta)</option><option value="anfitrion">Solo anfitrión</option><option value="publico">Solo pantalla pública</option><option value="ambos">Ambas</option></select>
+      </label>
+      <div class="fila">
+        <label>Tema<select name="tema"></select></label>
+        <label>Tamaño de letra en la pantalla pública (%)<input name="fuente" type="number" min="80" max="160" step="10"></label>
+      </div>
+    </details>
+    <p id="aviso" class="aviso" hidden></p>
+    <div class="botones">
+      <button type="button" class="btn" data-ir="menu">Atrás</button>
+      <button type="button" class="btn" id="btn-publica-config">Abrir pantalla pública</button>
+      <button class="btn grande" type="submit">Comenzar</button>
+    </div>
+  </form>
+</section>
+
+<section id="juego" class="pantalla">
+  <header class="marcador"><div id="familias" class="familias"></div></header>
+  <div class="centro">
+    <small id="ronda"></small>
+    <div class="banco"><span>Banco</span><b id="banco">0</b></div>
+    <label class="mini">Multiplicador <select id="mult"><option value="1">x1</option><option value="2">x2</option><option value="3">x3</option></select></label>
+    <small id="estado-publica"></small>
+  </div>
+  <div id="robo" class="robo" hidden>¡Oportunidad de robo!</div>
+  <div id="robo-ctl" class="robo-ctl" hidden></div>
+  <h2 id="pregunta" class="pregunta"></h2>
+  <ol id="tablero" class="tablero host"></ol>
+  <div id="strikes" class="strikes"></div>
+  <footer class="controles">
+    <button class="btn rojo" id="btn-x">✗ Strike</button>
+    <button class="btn" id="btn-timer">⏱</button>
+    <span id="dar" class="dar"></span>
+    <button class="btn" id="btn-todas">Mostrar todas</button>
+    <button class="btn grande" id="btn-sig" disabled>Siguiente</button>
+    <button class="btn" id="btn-publica">Pantalla pública</button>
+    <button class="btn" id="btn-fin">Terminar</button>
+  </footer>
+</section>
+
+<section id="final" class="pantalla">
+  <h2>¡Fin del juego!</h2>
+  <p id="ganador" class="ganador"></p>
+  <div id="resumen" class="panel"></div>
+  <div class="botones"><button class="btn grande" data-ir="config">Jugar otra vez</button><button class="btn" data-ir="menu">Menú</button></div>
+</section>
+
+<script type="module" src="js/host.js"></script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Game Center — Administración</title>
+  <link rel="stylesheet" href="../shared/gc.css">
+  <link rel="stylesheet" href="../shared/admin.css">
+</head>
+<body>
+<section id="acceso" class="pantalla activa">
+  <h2>Game Center · Administración</h2>
+  <form id="form-login" class="panel ancho">
+    <label>Correo de administrador<input name="email" type="email" required autocomplete="email"></label>
+    <div class="botones"><button class="btn grande">Enviarme el enlace</button><a class="btn" href="../">Volver al catálogo</a></div>
+    <p id="login-msg" class="aviso"></p>
+  </form>
+</section>
+
+<section id="panel" class="pantalla">
+  <h2>Game Center · Administración</h2>
+  <p style="text-align:center"><span id="quien"></span> · <button class="btn" id="btn-salir">Salir</button> <a class="btn" href="../">Ir al catálogo</a></p>
+  <div class="tabs" id="tabs">
+    <button class="btn" data-tab="juegos">Juegos</button>
+    <button class="btn" data-tab="ia">IA</button>
+  </div>
+  <p id="msg"></p>
+
+  <div id="vista-juegos" class="lista"></div>
+
+  <div id="vista-ia" class="lista" hidden>
+    <div class="panel ancho">
+      <h3>Proveedores de IA <small>(compartidos por todos los juegos del Game Center)</small></h3>
+      <div id="ia-lista" class="lista"></div>
+      <form id="form-prov" class="lista">
+        <label>Plantilla
+          <select id="prov-preset"></select>
+        </label>
+        <div class="fila">
+          <label>Nombre<input name="nombre" maxlength="40" required></label>
+          <label>Tipo de API
+            <select name="tipo"><option value="openai_compat">Compatible con OpenAI (OpenAI, DeepSeek, OpenRouter, OpenCode Go...)</option><option value="anthropic">Anthropic</option></select>
+          </label>
+        </div>
+        <label>URL base<input name="base_url" required placeholder="https://..."></label>
+        <label>Modelo<input name="modelo" maxlength="100" required></label>
+        <small id="prov-ayuda"></small>
+        <small id="prov-llave-ayuda"></small>
+        <label>Llave de API <small>(se guarda cifrada y no se vuelve a mostrar; vacío = conservar la actual)</small>
+          <input name="api_key" type="password" autocomplete="off"></label>
+        <label class="check"><input type="checkbox" name="activo" checked> Activo</label>
+        <label class="check"><input type="checkbox" name="predeterminado"> Usar por defecto</label>
+        <div class="botones"><button class="btn grande" id="prov-guardar">Guardar proveedor</button><button type="button" class="btn" id="prov-cancelar" hidden>Cancelar edición</button></div>
+      </form>
+    </div>
+
+    <div class="panel ancho">
+      <h3>Buscador web <small>(opcional: la IA se apoya en fuentes reales)</small></h3>
+      <div id="bus-lista" class="lista"></div>
+      <form id="form-bus" class="fila">
+        <label>Buscador<select name="tipo"><option value="tavily">Tavily</option><option value="brave">Brave Search</option></select></label>
+        <label>Llave de API<input name="api_key" type="password" autocomplete="off" required></label>
+        <small id="bus-ayuda" style="grid-column:1/-1"></small>
+        <div class="botones" style="grid-column:1/-1"><button class="btn">Guardar buscador</button></div>
+      </form>
+    </div>
+
+  </div>
+</section>
+<script type="module" src="admin.js?v=1"></script>
+</body>
+</html>

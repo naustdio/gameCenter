@@ -1,0 +1,42 @@
+import { store } from './sources.js';
+
+const CLAVE = 'mx_config';
+
+export const TEMAS = { azul: 'Azul clásico', rojo: 'Rojo', verde: 'Verde', noche: 'Noche' };
+
+export const DEFAULTS = {
+  equipos: [{ nombre: 'Familia 1' }, { nombre: 'Familia 2' }],
+  // reglas
+  strikes: 3, segundos: 20, robo: true, tiempoCuentaStrike: true, modo: 'rondas', rondas: 0, objetivo: 300, mult: 1, multFinal: 1,
+  // preguntas
+  banco: true, custom: false, categorias: [], verPregunta: true,
+  // sonido y apariencia
+  volumen: 80, silencio: false, donde: 'auto', tema: 'azul', fuente: 100, avisoSeg: 2.5,
+};
+
+const dec = (v, min, max, def) => { const n = Number(v); return Number.isFinite(n) ? Math.min(Math.max(n, min), max) : def; };
+const num = (v, min, max, def) => { const n = Number(v); return Number.isFinite(n) ? Math.min(Math.max(Math.round(n), min), max) : def; };
+
+export function normalizar(c = {}) {
+  const d = DEFAULTS;
+  const equipos = (Array.isArray(c.equipos) ? c.equipos : d.equipos).slice(0, 4)
+    .map((e, i) => ({ nombre: String(e?.nombre || `Familia ${i + 1}`).slice(0, 20), color: e?.color }));
+  while (equipos.length < 2) equipos.push({ nombre: `Familia ${equipos.length + 1}` });
+  const modo = c.modo === 'puntos' ? 'puntos' : 'rondas';
+  return {
+    equipos,
+    strikes: num(c.strikes, 1, 5, d.strikes), segundos: num(c.segundos, 5, 120, d.segundos), robo: c.robo !== false, tiempoCuentaStrike: c.tiempoCuentaStrike ?? d.tiempoCuentaStrike,
+    modo, rondas: num(c.rondas, 0, 50, d.rondas), objetivo: num(c.objetivo, 50, 5000, d.objetivo),
+    mult: num(c.mult, 1, 3, 1), multFinal: num(c.multFinal, 1, 3, 1),
+    banco: c.banco !== false, custom: !!c.custom,
+    categorias: Array.isArray(c.categorias) ? c.categorias.map(String) : [], verPregunta: c.verPregunta !== false,
+    volumen: num(c.volumen, 0, 100, d.volumen), silencio: !!c.silencio,
+    donde: ['auto', 'anfitrion', 'publico', 'ambos'].includes(c.donde) ? c.donde : d.donde,
+    tema: c.tema in TEMAS ? c.tema : d.tema, fuente: num(c.fuente, 80, 160, d.fuente), avisoSeg: dec(c.avisoSeg, 2, 5, d.avisoSeg),
+  };
+}
+
+export function cargarConfig() {
+  try { return normalizar(JSON.parse(store.get(CLAVE) || '{}')); } catch { return normalizar(); }
+}
+export function guardarConfig(c) { store.set(CLAVE, JSON.stringify(c)); }

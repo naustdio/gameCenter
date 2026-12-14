@@ -1,12 +1,34 @@
 # Game Center
 
-Una sola instancia de Supabase para todos los juegos; **cada juego vive en su propio esquema** de Postgres y con sus propias políticas de seguridad (RLS).
+Plataforma que reúne todos los juegos: **un solo sitio** (`web/`), **una sola instancia de Supabase** (`supabase/`, un esquema de Postgres por juego), **un solo inicio de sesión** y una **administración común** (catálogo de juegos y proveedores de IA).
 
-| Juego | Esquema | Carpeta del juego |
+| Juego | Carpeta | Esquema |
 |---|---|---|
-| 100 Mexicanos Dijeron | `cien_mexicanos` | `../100 Mexicanos/100-Mexicanos-Dijeron` |
+| 100 Mexicanos Dijeron | `web/juegos/cien-mexicanos/` | `cien_mexicanos` |
 
-> **Ubicación:** este proyecto vive en `~/Proyectos/game-center` (no en el disco externo) porque Colima solo comparte la carpeta de usuario con Docker; en `/Volumes/...` las funciones Edge y `supabase test db` no ven los archivos.
+## Estructura
+    web/
+      index.html            catálogo de juegos (lee game_center.juegos; si el servidor no responde muestra un respaldo)
+      admin/                administración común: pestañas Juegos e IA (proveedores y buscador)
+      shared/               gc.css (estilos azul y dorado), admin.css, env.js (conexión), gc.js (utilidades y acceso)
+      juegos/<juego>/       cada juego con sus páginas, js, css, img y mp3
+    supabase/               migraciones, pruebas pgTAP y la función Edge `ia`
+
+## Ver el sitio
+    cd ~/Proyectos/game-center/web && python3 -m http.server 8000
+    # catálogo: http://localhost:8000/   ·   administración: http://localhost:8000/admin/
+
+## Pruebas
+- Lógica del juego: `cd web/juegos/cien-mexicanos && node --test test/engine.test.mjs`
+- Lógica de la IA: `node --test test/ia.test.mjs`
+- Seguridad de la base (pgTAP): ver "Pruebas de la base" abajo.
+- Navegador real (Playwright): `web/test/e2e/gamecenter.mjs` (catálogo, acceso por enlace, administración) y `web/juegos/cien-mexicanos/test/e2e/partida.mjs` (partida completa).
+
+## Agregar un juego
+1. Carpeta `web/juegos/<juego>/` con sus páginas; que enlacen `../../shared/gc.css` y usen `../../shared/gc.js` y `env.js`.
+2. Migración `<juego>_esquema` con su esquema y RLS; añadir el esquema a `[api] schemas` en `supabase/config.toml`.
+3. Una fila en `game_center.juegos` (migración o desde la administración) para que aparezca en el catálogo.
+4. Si usa IA: un módulo en `supabase/functions/ia/juegos/` registrado en `mod.ts`.
 
 ## Uso local (Docker)
 
@@ -24,10 +46,10 @@ Estudio (panel): http://127.0.0.1:55323 · API: http://127.0.0.1:55321 · Correo
 
 ## Administrador del banco
     scripts/crear-admin.sh correo@dominio.com      # crea el usuario con app_metadata.role = admin (tras un `db reset` hay que repetirlo)
-La pantalla `app/admin.html` del juego envía un enlace al correo; en local el correo se lee en Mailpit (puerto 55324). Para producción hay que configurar SMTP.
+Las pantallas `web/admin/` y `web/juegos/cien-mexicanos/admin.html` envían un enlace al correo; en local el correo se lee en Mailpit (puerto 55324). Para producción hay que configurar SMTP.
 
 ## IA (proveedor intercambiable)
-Se configura desde `app/admin.html` → pestaña **IA** (solo administrador): OpenAI, Anthropic, DeepSeek, OpenRouter, OpenCode Go (`https://opencode.ai/inference/go/v1`; exige la cabecera `x-opencode-session`, que la función envía sola) o cualquier servicio compatible con OpenAI. Hay dos tipos de API: `openai_compat` y `anthropic`.
+Se configura desde `web/admin/` → pestaña **IA** (solo administrador); cada juego tiene su pestaña **Generar con IA**: OpenAI, Anthropic, DeepSeek, OpenRouter, OpenCode Go (`https://opencode.ai/inference/go/v1`; exige la cabecera `x-opencode-session`, que la función envía sola) o cualquier servicio compatible con OpenAI. Hay dos tipos de API: `openai_compat` y `anthropic`.
 - Las llaves se guardan **cifradas en Supabase Vault**; solo la función Edge `ia` (con `service_role`) las lee. Ninguna ruta las devuelve al navegador.
 - Buscador web opcional (Tavily o Brave) independiente del proveedor: sus resultados se entregan a la IA como FUENTES y el servidor rechaza cualquier pregunta que cite otra cosa.
 - Reglas de generación por juego, editables y versionadas (`game_center.ia_reglas`); el servidor además valida el formato (5 respuestas distintas, puntos ordenados, suma 85-100) y hace una pasada de verificación.
@@ -47,3 +69,8 @@ Las migraciones de `supabase/migrations/` son portables: se aplican con `supabas
 ## Notas operativas
 - Tras editar el código de `supabase/functions/`, reinicia el contenedor de funciones para que cargue los cambios: `docker restart supabase_edge_runtime_game-center` (la recarga automática no siempre ocurre en Colima).
 - `REQUIRE_SESSION=1 node scripts/mock-ia.mjs` imita a OpenCode Go (rechaza peticiones sin `x-opencode-session` ni `User-Agent` propio).
+
+## Pruebas de la base
+    docker exec supabase_db_game-center psql -U postgres -q -c "create extension if not exists pgtap with schema extensions"
+    docker exec -i supabase_db_game-center psql -U postgres -X -q -t -A -c "set search_path to public, extensions" -f - < supabase/tests/database/<archivo>.test.sql
+(`supabase test db` falla con este entorno de Docker; por eso se ejecutan directo con psql.)

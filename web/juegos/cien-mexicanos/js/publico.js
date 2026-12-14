@@ -1,0 +1,79 @@
+import { crearCanalLocal } from './channel.js';
+import { pintarMarcador, pintarTablero, pintarStrikes, aplicarApariencia } from './render.js';
+import { configurarAudio, sonar, detener } from './audio.js';
+import { confetti } from './confetti.js';
+
+const $ = s => document.querySelector(s);
+const sala = new URLSearchParams(location.search).get('sala') || 'local';
+$('#sala').textContent = sala;
+const canal = crearCanalLocal(sala);
+let ui = { donde: 'auto' }, hayAnfitrion = false;
+
+function ir(id) { document.querySelectorAll('.pantalla').forEach(p => p.classList.toggle('activa', p.id === id)); }
+
+// Los navegadores bloquean el audio hasta que el usuario interactúa con la página.
+$('#activar').onclick = () => { sonar('inicio'); detener('inicio'); $('#activar').remove(); };
+
+canal.alRecibir(m => {
+  hayAnfitrion = true;
+  if (m.t === 'estado') pintar(m.g, m.ui, m.fin);
+  else if (m.t === 'sfx') reproducir(m);
+  else if (m.t === 'confetti') confetti($('#confetti'));
+  else if (m.t === 'reloj') relojPintar(m.seg);
+  else if (m.t === 'aviso') mostrarAviso(m);
+});
+
+function reproducir({ n, parar }) {
+  if (ui.donde === 'anfitrion') return;
+  parar ? detener(n) : sonar(n);
+}
+
+// Aviso a pantalla completa: N tachas (strikes acumulados) o "¡TIEMPO!". Un aviso nuevo reemplaza al anterior.
+let avisoT;
+function mostrarAviso({ tipo, n = 1, seg = 2.5, tiempo = false }) {
+  const a = $('#aviso');
+  a.dataset.tipo = tipo;
+  a.style.setProperty('--n', Math.max(n, 1));
+  $('#aviso .aviso-x').textContent = tipo === 'strike' ? Array(n).fill('✗').join(' ') : '';
+  $('#aviso .aviso-txt').textContent = tipo === 'tiempo' || tiempo ? '¡TIEMPO!' : '';
+  a.hidden = false;
+  a.classList.remove('sale');
+  clearTimeout(avisoT);
+  avisoT = setTimeout(() => { a.classList.add('sale'); avisoT = setTimeout(() => { a.hidden = true; }, 400); }, seg * 1000);
+}
+
+function relojPintar(seg) {
+  const r = $('#reloj');
+  r.hidden = seg == null;
+  r.textContent = seg ?? '';
+  r.classList.toggle('urgente', seg != null && seg <= 5);
+}
+
+function pintar(g, nuevaUi, fin) {
+  ui = nuevaUi;
+  aplicarApariencia(ui, true);
+  configurarAudio({ volumen: ui.volumen, silencio: ui.silencio });
+  if (fin) {
+    clearTimeout(avisoT); $('#aviso').hidden = true;
+    const top = Math.max(...g.familias.map(f => f.puntos));
+    const ws = g.familias.filter(f => f.puntos === top);
+    $('#ganador').textContent = ws.length === 1 ? '🏆 ' + ws[0].nombre : '¡Empate!';
+    const resumen = $('#resumen');
+    resumen.replaceChildren(...g.familias.map(f => Object.assign(document.createElement('div'), { textContent: `${f.nombre}: ${f.puntos}` })));
+    return ir('final');
+  }
+  if (!g.ronda) return ir('espera');
+  ir('juego');
+  pintarMarcador($('#familias'), g);
+  $('#ronda').textContent = 'Ronda ' + g.ronda + (g.rondasMax ? ' de ' + g.rondasMax : '') + (g.objetivo ? ` · meta ${g.objetivo}` : '');
+  $('#banco').textContent = g.banco;
+  $('#mult').textContent = g.mult > 1 ? 'x' + g.mult : '';
+  $('#robo').hidden = !g.enRobo;
+  $('#robo').textContent = g.familias.length === 2 ? `¡Robo para ${g.familias[1 - g.turno].nombre}!` : '¡Oportunidad de robo!';
+  $('#pregunta').textContent = g.titulo || '';
+  pintarTablero($('#tablero'), { ronda: g.ronda, respuestas: g.respuestas, reveladas: g.respuestas.map(r => !!r) });
+  pintarStrikes($('#strikes'), g.strikes);
+}
+
+canal.enviar({ t: 'hola' });
+addEventListener('beforeunload', () => canal.enviar({ t: 'adios' }));
