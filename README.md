@@ -27,7 +27,7 @@ Estudio (panel): http://127.0.0.1:55323 · API: http://127.0.0.1:55321 · Correo
 La pantalla `app/admin.html` del juego envía un enlace al correo; en local el correo se lee en Mailpit (puerto 55324). Para producción hay que configurar SMTP.
 
 ## IA (proveedor intercambiable)
-Se configura desde `app/admin.html` → pestaña **IA** (solo administrador): OpenAI, Anthropic, DeepSeek, OpenRouter, OpenCode Go (`https://opencode.ai/zen/go/v1`) o cualquier servicio compatible con OpenAI. Hay dos tipos de API: `openai_compat` y `anthropic`.
+Se configura desde `app/admin.html` → pestaña **IA** (solo administrador): OpenAI, Anthropic, DeepSeek, OpenRouter, OpenCode Go (`https://opencode.ai/inference/go/v1`; exige la cabecera `x-opencode-session`, que la función envía sola) o cualquier servicio compatible con OpenAI. Hay dos tipos de API: `openai_compat` y `anthropic`.
 - Las llaves se guardan **cifradas en Supabase Vault**; solo la función Edge `ia` (con `service_role`) las lee. Ninguna ruta las devuelve al navegador.
 - Buscador web opcional (Tavily o Brave) independiente del proveedor: sus resultados se entregan a la IA como FUENTES y el servidor rechaza cualquier pregunta que cite otra cosa.
 - Reglas de generación por juego, editables y versionadas (`game_center.ia_reglas`); el servidor además valida el formato (5 respuestas distintas, puntos ordenados, suma 85-100) y hace una pasada de verificación.
@@ -43,3 +43,7 @@ Pruebas: `node --test test/ia.test.mjs` (lógica), `node scripts/mock-ia.mjs` (p
 
 ## Pasar a un servidor
 Las migraciones de `supabase/migrations/` son portables: se aplican con `supabase db push` o `psql` a una instancia autoalojada.
+
+## Notas operativas
+- Tras editar el código de `supabase/functions/`, reinicia el contenedor de funciones para que cargue los cambios: `docker restart supabase_edge_runtime_game-center` (la recarga automática no siempre ocurre en Colima).
+- `REQUIRE_SESSION=1 node scripts/mock-ia.mjs` imita a OpenCode Go (rechaza peticiones sin `x-opencode-session` ni `User-Agent` propio).

@@ -1,5 +1,5 @@
 // Proveedor de IA FALSO para pruebas locales (no gasta llaves). Habla formato OpenAI (/v1/chat/completions) y Anthropic (/v1/messages).
-// Uso: node scripts/mock-ia.mjs [puerto]   — llave esperada: sk-test-123
+// Uso: [REQUIRE_SESSION=1] node scripts/mock-ia.mjs [puerto]   — llave esperada: sk-test-123
 import http from 'node:http';
 const PUERTO = Number(process.argv[2] ?? 55999);
 const LLAVE = 'sk-test-123';
@@ -24,6 +24,11 @@ http.createServer((req, res) => {
     const anthropic = req.url.endsWith('/messages');
     const llave = anthropic ? req.headers['x-api-key'] : (req.headers.authorization ?? '').replace('Bearer ', '');
     if (llave !== LLAVE) { res.writeHead(401); return res.end('{"error":"llave inválida"}'); }
+    // REQUIRE_SESSION=1 imita a OpenCode Go: exige x-opencode-session y un User-Agent propio.
+    if (process.env.REQUIRE_SESSION && !anthropic && (!req.headers['x-opencode-session'] || /undici|node|deno/i.test(req.headers['user-agent'] ?? ''))) {
+      console.log('rechazada; cabeceras:', JSON.stringify({ s: req.headers['x-opencode-session'], ua: req.headers['user-agent'] }));
+      res.writeHead(400); return res.end('{"type":"error","error":{"type":"MissingSessionID","message":"Request is missing x-opencode-session"}}');
+    }
     const b = JSON.parse(cuerpo || '{}');
     const system = anthropic ? b.system : b.messages.find(m => m.role === 'system')?.content ?? '';
     const user = b.messages.find(m => m.role === 'user')?.content ?? '';

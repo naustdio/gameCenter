@@ -87,7 +87,7 @@ const acciones: Record<string, (b: any, userId: string) => Promise<unknown>> = {
     const p = await proveedor(b.id);
     const t0 = Date.now();
     try {
-      const txt = await llamar(p as Proveedor, await secreto(p.secret_id), 'Responde únicamente con la palabra OK.', 'ping', 30_000);
+      const txt = await llamar(p as Proveedor, await secreto(p.secret_id), 'Responde únicamente con la palabra OK.', 'ping', 30_000, crypto.randomUUID());
       return { ok: true, ms: Date.now() - t0, muestra: recortar(txt, 40) };
     } catch (e) { return { ok: false, error: recortar(e instanceof Error ? e.message : 'Error', 200) }; }
   },
@@ -119,6 +119,7 @@ const acciones: Record<string, (b: any, userId: string) => Promise<unknown>> = {
     const { data: bus } = await gc.from('ia_buscadores').select('tipo,secret_id').eq('activo', true).limit(1).maybeSingle();
 
     const log = { juego: b.juego, proveedor: prov.nombre, modelo: prov.modelo, buscador: bus?.tipo ?? null, pedidas: n, user_id: userId };
+    const sesion = crypto.randomUUID();   // una conversación = generación + verificación
     try {
       let fuentes: Resultado[] = [];
       if (bus) {
@@ -129,7 +130,7 @@ const acciones: Record<string, (b: any, userId: string) => Promise<unknown>> = {
         fuentes = fuentes.slice(0, 12);
       }
       const ctx = await juego.contexto(db);
-      const texto = await llamar(prov as Proveedor, llave, reglas.contenido, juego.prompt({ n, tematicas, fuentes, ...ctx }));
+      const texto = await llamar(prov as Proveedor, llave, reglas.contenido, juego.prompt({ n, tematicas, fuentes, ...ctx }), 90_000, sesion);
       const items = juego.parsear(texto);
       const permitidas = bus ? new Set(fuentes.map(f => f.url)) : null;
       const slugs = new Set(ctx.slugs);
@@ -141,7 +142,7 @@ const acciones: Record<string, (b: any, userId: string) => Promise<unknown>> = {
       }
       if (b.verificar !== false && validas.length) {
         try {
-          const v = extraerJson(await llamar(prov as Proveedor, llave, juego.SYSTEM_VERIFICADOR, juego.promptVerificacion(validas, fuentes)));
+          const v = extraerJson(await llamar(prov as Proveedor, llave, juego.SYSTEM_VERIFICADOR, juego.promptVerificacion(validas, fuentes), 90_000, sesion));
           const fuera = new Map<number, string>((v.descartar ?? []).map((d: any) => [Number(d.indice), String(d.motivo ?? 'verificador')]));
           validas = validas.filter((q, i) => { if (fuera.has(i)) { descartadas.push({ titulo: q.titulo, motivo: 'verificador: ' + fuera.get(i) }); return false; } return true; });
         } catch { /* si el verificador falla se conservan las válidas: igual entran como pendientes */ }
