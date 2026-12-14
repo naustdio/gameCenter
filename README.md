@@ -20,6 +20,10 @@ Estudio (panel): http://127.0.0.1:55323 · API: http://127.0.0.1:55321 · Correo
 2. Añadir el esquema a `[api] schemas` en `supabase/config.toml`.
 3. Dar permisos a `anon` / `authenticated` solo sobre lo necesario.
 
+## Administrador del banco
+    scripts/crear-admin.sh correo@dominio.com      # crea el usuario con app_metadata.role = admin (tras un `db reset` hay que repetirlo)
+La pantalla `app/admin.html` del juego envía un enlace al correo; en local el correo se lee en Mailpit (puerto 55324). Para producción hay que configurar SMTP.
+
 ## Seguridad
 - El registro abierto está desactivado (`enable_signup = false`): las cuentas las crea el administrador.
 - Autorización de escritura solo por `app_metadata.role = 'admin'` (nunca `user_metadata`).
