@@ -4,7 +4,7 @@ import type { Resultado } from '../buscadores.ts';
 export const esquema = 'cien_mexicanos';
 
 export type PreguntaIA = {
-  titulo: string; tematica: string; confianza: 'alta' | 'media' | 'baja'; nota: string;
+  id?: string; titulo: string; tematica: string; confianza: 'alta' | 'media' | 'baja'; nota: string;
   fuentes: string[]; respuestas: { texto: string; puntos: number }[];
 };
 
@@ -99,7 +99,7 @@ export async function guardar(db: any, preguntas: PreguntaIA[], userId: string):
     if (e2) { await g.from('preguntas').delete().eq('id', p.id); continue; }
     const tid = porSlug.get(q.tematica);
     if (tid) await g.from('pregunta_tematica').insert({ pregunta_id: p.id, tematica_id: tid });
-    creadas.push(q);
+    creadas.push({ ...q, id: p.id });
   }
   return creadas;
 }
