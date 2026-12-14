@@ -1,0 +1,29 @@
+# Game Center
+
+Una sola instancia de Supabase para todos los juegos; **cada juego vive en su propio esquema** de Postgres y con sus propias políticas de seguridad (RLS).
+
+| Juego | Esquema | Carpeta del juego |
+|---|---|---|
+| 100 Mexicanos Dijeron | `cien_mexicanos` | `../100 Mexicanos/100-Mexicanos-Dijeron` |
+
+## Uso local (Docker)
+
+    colima start --cpu 4 --memory 6 --disk 40      # una vez por sesión
+    supabase start -x imgproxy,logflare,vector,supavisor,edge-runtime,storage-api
+    supabase status                                # URL y claves locales
+    supabase stop
+
+Estudio (panel): http://127.0.0.1:55323 · API: http://127.0.0.1:55321 · Correos de prueba (Mailpit): http://127.0.0.1:55324
+
+## Agregar un juego
+1. `supabase migration new <juego>_esquema` y crear el esquema `<juego>` con RLS.
+2. Añadir el esquema a `[api] schemas` en `supabase/config.toml`.
+3. Dar permisos a `anon` / `authenticated` solo sobre lo necesario.
+
+## Seguridad
+- El registro abierto está desactivado (`enable_signup = false`): las cuentas las crea el administrador.
+- Autorización de escritura solo por `app_metadata.role = 'admin'` (nunca `user_metadata`).
+- La clave `service_role` nunca va en el navegador.
+
+## Pasar a un servidor
+Las migraciones de `supabase/migrations/` son portables: se aplican con `supabase db push` o `psql` a una instancia autoalojada.
