@@ -84,12 +84,12 @@ export function validar(x: any, permitidas: Set<string> | null, slugs: Set<strin
   };
 }
 
-// Guarda como PENDIENTE (nunca aprobada). Omite duplicados. Devuelve cuántas creó.
-export async function guardar(db: any, preguntas: PreguntaIA[], userId: string): Promise<number> {
+// Guarda como PENDIENTE (nunca aprobada). Omite duplicados. Devuelve las que sí se crearon.
+export async function guardar(db: any, preguntas: PreguntaIA[], userId: string): Promise<PreguntaIA[]> {
   const g = db.schema(esquema);
   const { data: tem } = await g.from('tematicas').select('id,slug');
   const porSlug = new Map<string, string>((tem ?? []).map((t: any) => [t.slug, t.id]));
-  let creadas = 0;
+  const creadas: PreguntaIA[] = [];
   for (const q of preguntas) {
     const { data: p, error } = await g.from('preguntas')
       .insert({ titulo: q.titulo, estado: 'pendiente', origen: 'ia', fuentes: q.fuentes, confianza: q.confianza, nota: q.nota || null, creada_por: userId })
@@ -99,7 +99,7 @@ export async function guardar(db: any, preguntas: PreguntaIA[], userId: string):
     if (e2) { await g.from('preguntas').delete().eq('id', p.id); continue; }
     const tid = porSlug.get(q.tematica);
     if (tid) await g.from('pregunta_tematica').insert({ pregunta_id: p.id, tematica_id: tid });
-    creadas++;
+    creadas.push(q);
   }
   return creadas;
 }

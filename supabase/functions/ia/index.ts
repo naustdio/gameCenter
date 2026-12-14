@@ -147,9 +147,10 @@ const acciones: Record<string, (b: any, userId: string) => Promise<unknown>> = {
           validas = validas.filter((q, i) => { if (fuera.has(i)) { descartadas.push({ titulo: q.titulo, motivo: 'verificador: ' + fuera.get(i) }); return false; } return true; });
         } catch { /* si el verificador falla se conservan las válidas: igual entran como pendientes */ }
       }
-      const creadas = await juego.guardar(db, validas, userId);
+      const guardadas = await juego.guardar(db, validas, userId);
+      const creadas = guardadas.length;
       await gc.from('ia_generaciones').insert({ ...log, creadas });
-      return { ok: true, pedidas: n, recibidas: items.length, creadas, descartadas, con_busqueda: !!bus, fuentes: fuentes.length };
+      return { ok: true, pedidas: n, recibidas: items.length, creadas, preguntas: guardadas.map(q => ({ titulo: q.titulo, tematica: q.tematica, respuestas: q.respuestas })), descartadas, con_busqueda: !!bus, fuentes: fuentes.length };
     } catch (e) {
       await gc.from('ia_generaciones').insert({ ...log, creadas: 0, error: recortar(e instanceof Error ? e.message : 'Error', 300) });
       throw e;
