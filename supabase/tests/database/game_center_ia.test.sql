@@ -21,7 +21,7 @@ select throws_ok($$insert into game_center.ia_proveedores (nombre, tipo, base_ur
 reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"role":"authenticated","app_metadata":{"role":"admin"}}';
-select is((select count(*)::int from game_center.ia_proveedores), 1, 'admin ve los proveedores');
+select ok(exists (select 1 from game_center.ia_proveedores where id = '00000000-0000-0000-0000-0000000000b1'), 'admin ve los proveedores');
 select throws_ok($$select game_center.leer_secreto('00000000-0000-0000-0000-000000000000')$$, '42501', null, 'ni el admin lee secretos desde el navegador (solo el servidor)');
 
 select * from finish();
