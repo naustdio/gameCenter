@@ -8,6 +8,7 @@ const SITIO = (process.argv[2] ?? 'http://127.0.0.1:8766').replace(/\/$/, '');
 const OUT = process.argv[3] ?? './auditoria';
 const JUEGOS = ['cien-mexicanos', 'caras-y-gestos'];   // juegos con administración propia que se auditan (la partida completa sigue siendo de 100 Mexicanos)
 const JUEGO = `${SITIO}/juegos/${JUEGOS[0]}`;
+const CARAS = `${SITIO}/juegos/${JUEGOS[1]}`;
 const EMAIL = 'javier.enriquezrey@gmail.com';
 fs.mkdirSync(OUT, { recursive: true });
 const resultados = [];
@@ -20,7 +21,7 @@ function auditarEnPagina(movil) {
   const visible = e => { const d = e.closest('details'); if (d && !d.open && !(e.tagName === 'SUMMARY' && e.parentElement === d)) return false;   // lo que está dentro de un <details> cerrado no se ve
     const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 1 && r.height > 1 && c.visibility !== 'hidden' && c.display !== 'none' && +c.opacity > 0.05; };
   if (document.documentElement.scrollWidth > vw + 1) out.push(`DESBORDE horizontal de página: ${document.documentElement.scrollWidth}px > ${vw}px`);
-  const sel = 'button, a.btn, input:not([type=checkbox]):not([type=radio]):not([hidden]), select, textarea, .tarjeta, .panel, h1, h2, h3, .familia, .banco, .cara-pub, .chip, .toast, .robo, .strikes, .centro, .zmsg, .aviso-pantalla, .reloj, .rf-reloj, #activar, .pregunta, .rf-cab, .rf-totales, .rf-msg, .juego-card, .zumbador-btn, summary, fieldset, .reg-fam, .roster-fam, .paso, .que-sigue, .zquien, .enlace-sin, .reg-fila, .turno-chip, .cierre-pub, .turno-panel, .cierre-panel, .chip-marcador, .cierre-cuenta';
+  const sel = 'button, a.btn, input:not([type=checkbox]):not([type=radio]):not([hidden]), select, textarea, .tarjeta, .panel, h1, h2, h3, .familia, .banco, .cara-pub, .chip, .toast, .robo, .strikes, .centro, .zmsg, .aviso-pantalla, .reloj, .rf-reloj, #activar, .pregunta, .rf-cab, .rf-totales, .rf-msg, .juego-card, .zumbador-btn, summary, fieldset, .reg-fam, .roster-fam, .paso, .que-sigue, .zquien, .enlace-sin, .reg-fila, .turno-chip, .cierre-pub, .turno-panel, .cierre-panel, .chip-marcador, .cierre-cuenta, .turno-card, .revela, .cierre-pub, .palabra-caja, .juicio, .pildora, .pal, .e-tarjeta, .p-texto, .p-botones, .familias, .rev-tag, .rev-pts';
   const els = [...document.querySelectorAll(sel)].filter(visible).filter(e => !e.closest('.tablero li') && !e.closest('#confetti') && !e.closest('.aviso-pantalla'));   // el aviso a pantalla completa se encima por diseño
   for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
     const a = els[i], b = els[j];
@@ -297,6 +298,61 @@ for (const vp of VPS) {
     await tv.waitForFunction(() => document.querySelector('#rfp-totales').textContent.includes('TOTAL'), null, { timeout: 8000 });
     await marcar(host, vp, 'host-ronda-final-resultado-con-nombres'); await marcar(tv, { ...vp, movil: false }, 'tv-ronda-final-resultado-con-nombres');
     await ch.close(); await ct.close();
+  });
+
+  // ---- 8. Caras y Gestos: partida completa (menú, configuración, registro, turno, resumen y final) con anfitrión + TV + celular de Ana; páginas sueltas del celular
+  await intentar(`${vp.nombre}: Caras y Gestos`, async () => {
+    const ch = await ctx(), ct = await browser.newContext({ viewport: vp.tv, hasTouch: vp.movil }), cc = await browser.newContext({ ...devices['iPhone 13'] }), cs = await browser.newContext({ ...devices['iPhone 13'] });
+    const host = await ch.newPage(), tv = await ct.newPage(), cel = await cc.newPage(), esp = await cs.newPage();
+    host.on('dialog', d => d.accept());
+    const cv = { nombre: vp.nombre, movil: true }, tvp = { ...vp, movil: false };
+    await host.goto(`${CARAS}/`); await host.waitForSelector('#menu.activa'); await marcar(host, vp, 'caras-host-menu');
+    await host.click('#menu [data-ir="config"]'); await host.waitForFunction(() => document.querySelector('#n-banco').textContent.includes('·'));
+    await host.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true; })); await marcar(host, vp, 'caras-host-configuracion-todo-abierto');
+    await host.fill('input[name=segundos]', '120'); await host.fill('input[name=rondas]', '1'); await host.selectOption('select[name=entreTurnos]', 'manual');
+    await host.selectOption('select[name=pantalla]', 'linea');
+    await host.click('#form-config button[type=submit]'); await host.waitForSelector('#registro.activa'); await host.waitForSelector('#reg-codigo');
+    const sala = (await host.textContent('#reg-codigo')).trim();
+    await marcar(host, vp, 'caras-host-registro-vacio');
+    await tv.goto(`${CARAS}/publico.html?sala=${sala}`); await tv.waitForSelector('#roster:not([hidden])', { timeout: 15000 });
+    await marcar(tv, tvp, 'caras-tv-registro-vacio');
+    // páginas del celular: código, equipo y nombre
+    await cel.goto(`${CARAS}/jugador.html`); await cel.waitForSelector('#codigo.activa'); await marcar(cel, cv, 'caras-cel-codigo', { completa: false });
+    await cel.goto(`${CARAS}/jugador.html?sala=${sala}`); await cel.waitForSelector('#equipo.activa'); await marcar(cel, cv, 'caras-cel-equipo', { completa: false });
+    await cel.tap('#equipo [data-eq="0"]'); await cel.waitForSelector('#nombre.activa'); await marcar(cel, cv, 'caras-cel-nombre', { completa: false });
+    await cel.fill('#rnombre', 'Ana'); await cel.tap('#n-boton'); await cel.waitForFunction(() => document.querySelector('#e-quien').textContent.includes('Registrado'), null, { timeout: 15000 });
+    await marcar(cel, cv, 'caras-cel-registrado', { completa: false });
+    const agregar = async (i, n) => { const inp = host.locator(`.reg-fam[data-fam="${i}"] .reg-add input`); await inp.fill(n); await inp.press('Enter'); };
+    await agregar(0, 'Beto'); await agregar(0, 'Nombre de veinticuatro ch'); await agregar(1, 'Luis'); await agregar(1, 'Carla');
+    await agregar(1, 'luis');   // aviso de nombre repetido
+    await tv.waitForFunction(() => document.querySelectorAll('#roster .roster-lista li').length === 5, null, { timeout: 10000 });
+    await marcar(host, vp, 'caras-host-registro-completo'); await marcar(tv, tvp, 'caras-tv-registro-integrantes');
+    await esp.goto(`${CARAS}/jugador.html?sala=${sala}&equipo=2`); await esp.waitForSelector('#nombre.activa'); await esp.tap('#n-sin'); await esp.waitForSelector('#espera.activa');
+    await marcar(esp, cv, 'caras-cel-espectador-registro', { completa: false });
+    await host.click('#btn-empezar'); await host.waitForSelector('#juego.activa'); await tv.waitForSelector('#juego.activa', { timeout: 10000 });
+    await cel.waitForSelector('#v-prep:not([hidden])', { timeout: 10000 });
+    await marcar(host, vp, 'caras-host-turno-listo'); await marcar(tv, tvp, 'caras-tv-turno-listo'); await marcar(cel, cv, 'caras-cel-preparacion', { completa: false }); await marcar(esp, cv, 'caras-cel-espectador-turno', { completa: false });
+    await cel.tap('#btn-listo'); await cel.waitForSelector('#v-cuenta:not([hidden])'); await marcar(cel, cv, 'caras-cel-cuenta', { completa: false });
+    await cel.waitForSelector('#v-palabra:not([hidden])', { timeout: 15000 });
+    await host.click('#btn-ver');
+    await marcar(cel, cv, 'caras-cel-palabra', { completa: false }); await marcar(host, vp, 'caras-host-turno-actuando-con-palabra'); await marcar(tv, tvp, 'caras-tv-adivinando');
+    await cel.tap('#p-acierto'); await tv.waitForFunction(() => document.querySelector('#revela').dataset.estado === 'acertada', null, { timeout: 8000 });
+    await marcar(tv, tvp, 'caras-tv-palabra-acertada');
+    await cel.waitForFunction(() => !document.querySelector('#p-acierto').disabled, null, { timeout: 8000 }); await cel.tap('#p-salto');
+    await tv.waitForFunction(() => document.querySelector('#revela').dataset.estado === 'saltada', null, { timeout: 8000 }); await marcar(tv, tvp, 'caras-tv-palabra-saltada');
+    for (let k = 0; k < 4; k++) { await cel.waitForFunction(() => !document.querySelector('#p-acierto').disabled, null, { timeout: 8000 }); await cel.tap('#p-acierto'); await new Promise(r => setTimeout(r, 400)); }
+    await marcar(tv, tvp, 'caras-tv-varias-palabras'); await marcar(host, vp, 'caras-host-varias-palabras');
+    await host.click('#btn-reloj'); await marcar(host, vp, 'caras-host-reloj-en-pausa', { completa: false }); await marcar(cel, cv, 'caras-cel-en-pausa', { completa: false }); await host.click('#btn-reloj');
+    await host.click('#btn-terminar-turno'); await host.waitForSelector('#cierre:not([hidden])'); await tv.waitForSelector('#cierre-pub:not([hidden])'); await cel.waitForSelector('#v-fin:not([hidden])');
+    await marcar(host, vp, 'caras-host-resumen'); await marcar(tv, tvp, 'caras-tv-resumen'); await marcar(cel, cv, 'caras-cel-resumen-del-turno', { completa: false }); await marcar(esp, cv, 'caras-cel-espectador-resumen', { completa: false });
+    await host.click('#cierre-acc button'); await host.waitForSelector('#turno:not([hidden])');
+    await host.click('#btn-empezar-turno'); await host.waitForSelector('#btn-acierto:not([disabled])'); await host.click('#btn-acierto');
+    await marcar(host, vp, 'caras-host-turno-sin-celular', { completa: false });
+    await host.click('#btn-terminar-turno'); await host.waitForSelector('#cierre:not([hidden])'); await host.click('#cierre-acc button');
+    await host.waitForSelector('#final.activa'); await tv.waitForSelector('#final.activa', { timeout: 10000 }); await esp.waitForFunction(() => /Ganó|Empate/.test(document.querySelector('#e-info').textContent), null, { timeout: 8000 });
+    await new Promise(r => setTimeout(r, 4500));   // sin confeti encima de la medición
+    await marcar(host, vp, 'caras-host-final'); await marcar(tv, tvp, 'caras-tv-final'); await marcar(esp, cv, 'caras-cel-final', { completa: false });
+    await ch.close(); await ct.close(); await cc.close(); await cs.close();
   });
 }
 await browser.close();

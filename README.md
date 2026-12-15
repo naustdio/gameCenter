@@ -5,7 +5,7 @@ Plataforma que reúne todos los juegos: **un solo sitio** (`web/`), **una sola i
 | Juego | Carpeta | Esquema |
 |---|---|---|
 | 100 Mexicanos Dijeron | `web/juegos/cien-mexicanos/` | `cien_mexicanos` |
-| Caras y Gestos (en construcción: por ahora datos, IA y administración) | `web/juegos/caras-y-gestos/` | `caras_y_gestos` |
+| Caras y Gestos (jugable: registro, turnos con la palabra en el celular de quien actúa, TV y final; faltan variantes) | `web/juegos/caras-y-gestos/` | `caras_y_gestos` |
 
 ## Estructura
     web/
@@ -64,6 +64,7 @@ Se configura desde `web/admin/` → pestaña **IA** (solo administrador); cada j
 - Todo lo generado entra como **pendiente** (`origen = 'ia'`) hasta que el administrador lo apruebe. Límite diario: `IA_LIMITE_DIARIO` (50 preguntas por juego).
 - Para un juego nuevo: añadir un módulo en `supabase/functions/ia/juegos/` que cumpla la interfaz `ModuloJuego` de `mod.ts` (`consultas`, `contexto`, `prompt`, `parsear`, `validar`, `systemVerificador`, `promptVerificacion`, `guardar`, `resumen`, `etiqueta`, `esquema`, `maxN`) y registrarlo allí. `generar` acepta `opciones` propias del juego (p. ej. `{dificultad, tipo}` en Caras y Gestos).
 - Caras y Gestos: banco inicial de ~180 palabras y caras (`data/caras_y_gestos/palabras.json`, importado como aprobado con origen `migracion` para revisarlo en su administración `web/juegos/caras-y-gestos/admin.html`). e2e de su administración: `web/juegos/caras-y-gestos/test/e2e/admin.mjs` (enciende `scripts/mock-ia.mjs` si hace falta).
+- Caras y Gestos, partida (entrega 2): anfitrión `index.html`, pantalla pública `publico.html` y celular `jugador.html?sala=CÓDIGO` (registro, palabra privada del actor, juicio Acertaron/Saltar). La palabra en juego solo viaja por el canal privado del actor (`crearCanalPrivado`); la TV y los demás celulares reciben la instantánea pública, que nunca la trae. Pruebas: `node --test web/juegos/caras-y-gestos/test/*.test.mjs` (39) y e2e `web/juegos/caras-y-gestos/test/e2e/partida.mjs` (anfitrión + TV + 3 celulares, vigila las tramas de red del celular espectador) y `ritmo-tv.mjs` (huecos y desborde de la TV en 7 tamaños). Limitación conocida: el `jugadorId` de cada celular viaja una vez por la sala al registrarse (así lo define el diseño); quien esté conectado a la sala en ese instante podría suscribirse a ese canal privado.
 
 Pruebas: `node --test test/ia.test.mjs` (lógica), `node scripts/mock-ia.mjs` (proveedor falso, llave `sk-test-123`, URL base desde Docker `http://host.docker.internal:55999/v1`).
 

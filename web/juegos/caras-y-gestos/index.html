@@ -5,14 +5,164 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Caras y Gestos</title>
   <link rel="stylesheet" href="../../shared/gc.css">
+  <link rel="stylesheet" href="css/juego.css">
 </head>
 <body>
-<main class="pantalla activa" style="padding:32px 16px;text-align:center">
-  <h1 style="margin:0 0 24px">Caras y Gestos</h1>
-  <section class="panel ancho" style="display:grid;gap:20px;max-width:640px;margin:0 auto;padding:24px">
-    <p style="margin:0">Este juego está en construcción: ya tiene su banco de palabras y su administración, y el tablero de juego llega en la siguiente entrega.</p>
-    <div class="botones" style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center"><a class="btn grande" href="admin.html">Administrar palabras</a><a class="btn" href="../../">Volver al Game Center</a></div>
+<canvas id="confetti"></canvas>
+<div id="toast" class="toast" hidden></div>
+<div id="barra" class="barra" hidden>
+  <ol id="pasos" class="pasos" aria-label="Pasos de la partida"></ol>
+  <p id="que-sigue" class="que-sigue" aria-live="polite"></p>
+</div>
+
+<section id="menu" class="pantalla activa">
+  <h1 class="titulo-juego">Caras y Gestos</h1>
+  <p class="subtitulo">Uno actúa con la cara y el cuerpo, su equipo adivina antes de que se acabe el tiempo.</p>
+  <div class="botones">
+    <button class="btn grande" data-ir="config">Nueva partida</button>
+    <button class="btn grande" id="btn-continuar" hidden>Continuar partida</button>
+    <a class="btn" href="admin.html">Administrar palabras</a>
+    <a class="btn" href="../../"><svg class="ico" aria-hidden="true"><use href="../../shared/iconos.svg#arrow-left"></use></svg> Game Center</a>
+  </div>
+</section>
+
+<section id="config" class="pantalla">
+  <h2>Nueva partida</h2>
+  <form id="form-config" class="panel ancho">
+    <details open><summary>Equipos</summary>
+      <div id="equipos" class="lista"></div>
+      <small>Después de comenzar anotas a los integrantes de cada equipo (aquí o desde sus celulares). Quien actúa recibe la palabra en su celular; si no tiene celular, la ves tú en esta pantalla.</small>
+    </details>
+    <details open><summary>Reglas</summary>
+      <label class="check"><input type="checkbox" name="modoGuiado"> Juego guiado: el reloj corre solo y el turno se cierra al llegar a cero</label>
+      <small>El reloj arranca cuando quien actúa toca «¡Estoy listo!» en su celular (o tú tocas «Empezar turno»). Si lo apagas, tú manejas el reloj con sus botones.</small>
+      <div class="fila">
+        <label>Segundos por turno<input name="segundos" type="number" min="5" max="180"></label>
+        <label>Rondas (cada ronda = un turno por equipo)<input name="rondas" type="number" min="1" max="10"></label>
+      </div>
+      <div class="fila">
+        <label>Segundos para ganar el bono de rapidez<input name="bonoSeg" type="number" min="0" max="60"></label>
+        <label class="check"><input type="checkbox" name="penalizaSalto"> Saltar una palabra resta 1 punto</label>
+      </div>
+      <small>Cada palabra vale 1, 2 o 3 puntos según su dificultad, y 1 más si se acierta en menos de esos segundos (0 = sin bono).</small>
+      <div class="fila">
+        <label>Siguiente turno<select name="entreTurnos"><option value="auto">Empieza solo</option><option value="manual">Con tu botón</option></select></label>
+        <label>Segundos del resumen<input name="entreSeg" type="number" min="0" max="30"></label>
+      </div>
+    </details>
+    <details open><summary>Palabras</summary>
+      <p class="aviso-banco">Banco del Game Center: <b id="n-banco">…</b></p>
+      <fieldset><legend>Dificultad</legend><div id="niveles" class="cats"></div></fieldset>
+      <fieldset><legend>Categorías (ninguna marcada = todas)</legend><div id="categorias" class="cats"></div></fieldset>
+      <button type="button" class="btn" id="btn-historial">Reiniciar historial de palabras jugadas</button>
+    </details>
+    <details open><summary>Pantalla pública</summary>
+      <label>¿Dónde se verá?
+        <select name="pantalla">
+          <option value="local">En esta computadora</option>
+          <option value="linea">En otro dispositivo (TV o tablet)</option>
+        </select>
+      </label>
+      <small>«En esta computadora» abre una ventana para el proyector. «En otro dispositivo» permite además que los jugadores se registren y reciban la palabra en sus celulares: necesita el Game Center encendido y que todos lleguen a él (la misma red Wi‑Fi sirve).</small>
+    </details>
+    <details><summary>Sonido y apariencia</summary>
+      <label>Volumen <input name="volumen" type="range" min="0" max="100"></label>
+      <label class="check"><input type="checkbox" name="silencio"> Silenciar todo</label>
+      <div class="fila">
+        <label>Tema<select name="tema"></select></label>
+        <label>Tamaño de letra en la pantalla pública (%)<input name="fuente" type="number" min="80" max="160" step="10"></label>
+      </div>
+    </details>
+    <p id="aviso" class="aviso" hidden></p>
+    <div class="botones">
+      <button type="button" class="btn" data-ir="menu">Atrás</button>
+      <button type="button" class="btn" id="btn-publica-config">Abrir pantalla pública</button>
+      <button class="btn grande" type="submit">Comenzar</button>
+    </div>
+  </form>
+</section>
+
+<section id="registro" class="pantalla">
+  <h2>Registro de integrantes</h2>
+  <p class="reg-intro">Anota a los jugadores de cada equipo y marca con la estrella a su capitán: el capitán actúa primero y luego siguen los demás en orden.</p>
+  <section id="reg-sala" class="panel ancho" hidden>
+    <h3>Registro desde los celulares</h3>
+    <p>Pantalla pública (TV): abre <b id="reg-url-tv"></b> y escribe el código <b id="reg-codigo" class="codigo"></b></p>
+    <p>Celulares: cada jugador abre <b id="reg-url-cel"></b>, elige su equipo y escribe su nombre.</p>
+    <p id="reg-sala-aviso" class="aviso" hidden></p>
+    <div class="botones">
+      <button type="button" class="btn" id="reg-copiar-tv">Copiar enlace de la TV</button>
+      <button type="button" class="btn" id="reg-copiar-cel">Copiar enlace de registro</button>
+    </div>
   </section>
-</main>
+  <p id="reg-local" class="reg-nota" hidden>Para que los jugadores se registren desde sus celulares elige «En otro dispositivo (TV o tablet)» en la configuración.</p>
+  <p class="reg-aviso-nombre">Toca el nombre de un equipo para cambiarlo.</p>
+  <div id="registro-fams" class="reg-fams"></div>
+  <p id="reg-aviso" class="aviso" role="status" hidden></p>
+  <p id="reg-estado" class="reg-nota"></p>
+  <div class="botones">
+    <button type="button" class="btn" data-ir="config">Atrás</button>
+    <button type="button" class="btn grande" id="btn-empezar">Empezar partida</button>
+  </div>
+</section>
+
+<section id="juego" class="pantalla">
+  <header class="marcador"><div id="familias" class="familias"></div></header>
+  <div class="centro">
+    <span id="ronda" class="pildora"></span>
+    <span id="estado-publica" class="pildora"></span>
+  </div>
+  <section id="turno" class="panel ancho turno-panel" hidden>
+    <div class="turno-cab">
+      <div class="turno-datos">
+        <h3 id="turno-quien"></h3>
+        <p id="turno-estado"></p>
+      </div>
+      <div id="turno-reloj" class="reloj en-linea"></div>
+    </div>
+    <div id="palabra-caja" class="palabra-caja" hidden>
+      <div id="palabra" class="palabra" aria-live="polite"></div>
+      <button type="button" class="btn" id="btn-ver"></button>
+    </div>
+    <div id="juicio" class="botones juicio" hidden>
+      <button type="button" class="btn verde grande" id="btn-acierto">Acertaron</button>
+      <button type="button" class="btn rojo grande" id="btn-salto">Saltar</button>
+    </div>
+    <div id="turno-acc" class="botones">
+      <button type="button" class="btn grande" id="btn-empezar-turno">Empezar turno</button>
+      <button type="button" class="btn" id="btn-reloj"></button>
+      <button type="button" class="btn" id="btn-terminar-turno">Terminar turno</button>
+    </div>
+    <ul id="turno-lista" class="palabras" aria-label="Palabras del turno"></ul>
+    <small id="turno-ayuda"></small>
+  </section>
+  <section id="cierre" class="panel ancho cierre-panel" hidden>
+    <h3 id="cierre-texto"></h3>
+    <p id="cierre-detalle"></p>
+    <ul id="cierre-lista" class="palabras" aria-label="Palabras del turno"></ul>
+    <p id="cierre-cuenta" class="cierre-cuenta"></p>
+    <div id="cierre-acc" class="botones"></div>
+  </section>
+  <section id="sala-linea" class="panel ancho" hidden>
+    <h3>Pantalla pública en otro dispositivo</h3>
+    <p>1. En la TV o tablet abre: <b id="sala-url"></b></p>
+    <p>2. Escribe el código de sala: <b id="sala-codigo" class="codigo"></b></p>
+    <p id="sala-aviso" class="aviso" hidden></p>
+    <div class="botones"><button type="button" class="btn" id="sala-copiar">Copiar enlace directo</button></div>
+  </section>
+  <footer class="controles">
+    <button class="btn" id="btn-publica">Pantalla pública</button>
+    <button class="btn" id="btn-fin">Terminar partida</button>
+  </footer>
+</section>
+
+<section id="final" class="pantalla">
+  <h2>¡Fin del juego!</h2>
+  <p id="ganador" class="ganador"></p>
+  <div id="resumen" class="familias final-equipos"></div>
+  <div class="botones"><button class="btn grande" data-ir="config">Jugar otra vez</button><button class="btn" data-ir="menu">Menú</button></div>
+</section>
+
+<script type="module" src="js/host.js"></script>
 </body>
 </html>

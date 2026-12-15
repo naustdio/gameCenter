@@ -5,6 +5,7 @@ Plataforma que reúne juegos en **un solo sitio** (`web/`), **una instancia de S
 ## Estado (completo y publicado en `main`)
 Catálogo + administración común (juegos e IA) · banco de preguntas por temáticas con aprobación · IA con proveedor intercambiable (llaves cifradas en Vault, función Edge `ia`) · sala en línea para la TV (Supabase Realtime) · cara a cara con zumbadores (teclado, botones y celulares) · ronda final.
 Flujo guiado de 100 Mexicanos (publicado): registro de integrantes y capitanes (anfitrión o celulares), barra de pasos con "qué sigue", cara a cara con reloj de 5 s y siguientes integrantes si nadie acierta, turnos por integrante con reloj, strike por tiempo, robo y cierre automáticos, siguiente ronda auto/manual, modo libre (`modoGuiado:false`), ronda final con "pasar y volver" y jugadores del registro. Detalle y decisiones en `odd/tasks/flujo-guiado.md`. Pruebas: `node --test web/juegos/cien-mexicanos/test/*.test.mjs` (106) y los e2e de `web/juegos/cien-mexicanos/test/e2e/` + `web/test/e2e/` (Playwright solo en el scratchpad de la sesión).
+Caras y Gestos (rama `juego/caras-y-gestos`, sin unir a `main`): datos, IA y administración (E1) y juego base (E2: registro, turnos de tiempo con palabra privada en el celular del actor, juez doble, TV con revelado, fin por rondas); detalle en `odd/tasks/caras-y-gestos.md`. Faltan variantes (E3).
 Ideas pendientes: sembrar más preguntas de encuesta con la IA; **Basta digital** (otro juego, rama y carpeta propias); probar con TV/celulares físicos en cada cambio grande.
 
 ## Cómo ejecutarlo

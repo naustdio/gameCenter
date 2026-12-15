@@ -10,7 +10,7 @@ Segundo juego del Game Center: mímica (un actor ve la palabra en su celular, su
 
 ## Entregas
 - [x] E1 Datos y administración + refactor shared (pgTAP 24+7+8+12, ia 17, shared 10, mx 106, e2e mx 28+21+25+17+22+50+59+36, gamecenter 22, admin 53, auditoría 160 estados 0 hallazgos)
-- [ ] E2 (en curso) Juego base: registro, modo tiempo, actor privado, juez doble, TV con revelado y marcador, fin por rondas.
+- [x] E2 (implementado en la rama, pendiente de probar con celulares reales) Juego base: registro, modo tiempo, actor privado, juez doble, TV con revelado y marcador, fin por rondas.
 - [ ] E3 Variantes y pulido: modo palabra, fin por puntos, rebote, modalidades, bono, sonidos, auditoría, docs.
 
 ## E1 — Especificación
@@ -45,3 +45,10 @@ Sala: prefijo `cg`. Celular: `jugador.html?sala=X` -> elegir equipo, nombre; gen
 - Sonidos: copiar a `web/juegos/caras-y-gestos/mp3/` los que se reutilicen de cien-mexicanos (correcto, incorrecto, ganador, inicio, timer) y usar `shared/audio.js` (`crearAudio({sonidos})`).
 ### Pruebas
 Unitarias `test/engine.test.mjs` (+ canal si hace falta); e2e `web/juegos/caras-y-gestos/test/e2e/partida.mjs`: host + TV (Realtime) + 2 celulares + un TERCER celular espectador con el código que NO debe recibir la palabra (escuchar la sala y asegurar que ningún mensaje contiene el texto de la palabra en juego), registro desde celular y desde host, turno completo (acertar desde el celular del actor con puntos por dificultad + bono, saltar desde el anfitrión, juicio duplicado ignorado, tiempo agotado = palabra perdida), resumen auto y manual, 2 rondas con `segundos` corto (permitido 15 mínimo en normalizar para las pruebas; si hace falta un mínimo menor poner `?test=1`… NO: usar 15 s y esperar o acortar con un reloj inyectado mediante parámetro de configuración `segundos` en localStorage con límite inferior 5 solo si `config.modoPrueba`), final con ganador. Ampliar `web/test/e2e/auditoria-diseno.mjs` con estados de host, TV y celular (desktop y 390 px) y `web/test/e2e/ritmo-tv.mjs` para los huecos de la TV de Caras y Gestos. Los e2e de 100 Mexicanos deben seguir iguales.
+
+
+## E2 — Resultado de la construcción de pantallas
+- Páginas: `index.html` + `js/host.js` (menú, configuración, registro, partida, final), `publico.html` + `js/publico.js` (TV), `jugador.html` + `js/jugador.js` (celular); `css/juego.css`, `js/vista.js` (pintado compartido), `js/red.js` (prefijo `cg`), `js/audio.js` y `mp3/` (los mismos sonidos de 100 Mexicanos).
+- Decisiones: el celular hace la cuenta 3-2-1 antes de pedir la palabra (el reloj arranca cuando llega la primera); el reloj usa fecha límite (no se atrasa); modo manual = el anfitrión inicia el reloj y cierra el turno; al reconectar el celular manda `hola` y el anfitrión reenvía el estado privado; el anfitrión recuerda qué celular es de qué integrante solo en memoria (y en `cg_partida` para continuar); el marcador sube al cerrar el turno y la TV muestra los puntos del turno en curso junto al contador de aciertos.
+- Pruebas: unitarias 39 (35 del motor/datos + 4 de `vista`), e2e `partida.mjs` 82, `ritmo-tv.mjs` sin huecos ni desbordes en 7 tamaños, auditoría de diseño con estados nuevos (host, TV y celular; escritorio y 390 px).
+- Limitación: el `jugadorId` viaja una vez por la sala en el mensaje de registro; no hay canal seguro previo para repartir secretos. Mejorarlo exigiría un secreto que el anfitrión entregue fuera de banda (p. ej. en un QR del registro).
