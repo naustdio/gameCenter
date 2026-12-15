@@ -23,6 +23,20 @@ export const slug = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(
 
 export function pantalla(id) { document.querySelectorAll('.pantalla').forEach(p => p.classList.toggle('activa', p.id === id)); }
 export function msg(texto, tipo = '') { const m = $('#msg'); if (m) { m.textContent = texto; m.className = tipo; } }
+// Íconos: Phosphor (MIT) en shared/iconos.svg; la URL sale de este módulo, así funciona desde cualquier carpeta.
+const NS = 'http://www.w3.org/2000/svg';
+export function icono(nombre, clase = '') {
+  const svg = document.createElementNS(NS, 'svg'), use = document.createElementNS(NS, 'use');
+  svg.setAttribute('class', ('ico ' + clase).trim()); svg.setAttribute('aria-hidden', 'true');
+  use.setAttribute('href', new URL('./iconos.svg#' + nombre, import.meta.url).href);
+  svg.append(use); return svg;
+}
+// Texto precedido (o seguido, con `despues`) de un ícono decorativo.
+export function conIcono(el, nombre, texto = '', despues = false) {
+  const i = icono(nombre);
+  el.replaceChildren(...(despues ? [texto, ' ', i] : texto ? [i, ' ' + texto] : [i]));
+  return el;
+}
 export function boton(txt, clase, fn) { return Object.assign(document.createElement('button'), { className: 'btn ' + clase, textContent: txt, onclick: fn }); }
 
 // Texto de ayuda con enlace (se arma con DOM, sin HTML interpolado).

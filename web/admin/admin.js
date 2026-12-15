@@ -1,5 +1,5 @@
 // Administración común del Game Center: catálogo de juegos y proveedores de IA (compartidos por todos los juegos).
-import { $, crearDb, msg, boton, accion, llamarIA, ayudaLlave, montarAcceso } from '../shared/gc.js';
+import { $, icono, crearDb, msg, boton, accion, llamarIA, ayudaLlave, montarAcceso } from '../shared/gc.js';
 
 const db = await crearDb('game_center');
 let tab = 'juegos';
@@ -72,8 +72,11 @@ async function cargarIA() {
   ]);
   $('#ia-lista').replaceChildren(...(provs ?? []).map(p => {
     const d = document.createElement('div'); d.className = 'tarjeta';
-    d.append(Object.assign(document.createElement('h3'), { textContent: `${p.nombre}${p.predeterminado ? ' ★ por defecto' : ''}${p.activo ? '' : ' (inactivo)'}` }),
-      Object.assign(document.createElement('div'), { textContent: `${p.tipo === 'anthropic' ? 'Anthropic' : 'Compatible OpenAI'} · ${p.modelo} · ${p.base_url} · llave ✓` }));
+    const h = Object.assign(document.createElement('h3'), { textContent: p.nombre });
+    if (p.predeterminado) h.append(' ', icono('star'), ' por defecto');
+    if (!p.activo) h.append(' (inactivo)');
+    d.append(h, Object.assign(document.createElement('div'), { textContent: `${p.tipo === 'anthropic' ? 'Anthropic' : 'Compatible OpenAI'} · ${p.modelo} · ${p.base_url} · llave ` }));
+    d.lastChild.append(icono('check'));
     const acc = document.createElement('div'); acc.className = 'acciones';
     acc.append(
       boton('Probar', '', () => accion(async () => { const r = await llamarIA(db, { accion: 'probar_proveedor', id: p.id }); if (!r.ok) throw new Error('Falló la prueba: ' + r.error); return r; }, `${p.nombre}: conexión correcta`)),
@@ -84,7 +87,9 @@ async function cargarIA() {
   if (!(provs ?? []).length) $('#ia-lista').replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Aún no hay proveedores. Elige una plantilla, pega tu llave y guarda.' }));
   $('#bus-lista').replaceChildren(...(buss ?? []).map(b => {
     const d = document.createElement('div'); d.className = 'acciones';
-    d.append(Object.assign(document.createElement('span'), { textContent: `${b.tipo === 'tavily' ? 'Tavily' : 'Brave Search'} · llave ✓${b.activo ? '' : ' (inactivo)'}` }),
+    const sp = Object.assign(document.createElement('span'), { textContent: `${b.tipo === 'tavily' ? 'Tavily' : 'Brave Search'} · llave ` });
+    sp.append(icono('check'), b.activo ? '' : ' (inactivo)');
+    d.append(sp,
       boton('Quitar', 'rojo', () => accion(async () => { await llamarIA(db, { accion: 'borrar_buscador', tipo: b.tipo }); await cargarIA(); }, 'Buscador quitado')));
     return d;
   }));

@@ -27,7 +27,7 @@ const codigo = await txt(host, '#sala-codigo');
 await tv.goto(`${BASE}/publico.html?sala=${codigo}`);
 await tv.waitForSelector('#juego.activa', { timeout: 15000 });
 await host.waitForSelector('#cara:not([hidden])');
-ok('el panel de cara a cara explica cómo conectar celulares', await host.locator('#cel-enlaces:not([hidden])').count() === 1 && (await txt(host, '#cara-celulares')).includes('✗'), await txt(host, '#cara-celulares'));
+ok('el panel de cara a cara explica cómo conectar celulares', await host.locator('#cel-enlaces:not([hidden])').count() === 1 && await host.locator('#cara-celulares [data-listo="0"]').count() === 2, await txt(host, '#cara-celulares'));
 ok('los botones de enlace llevan el nombre de cada familia', (await host.locator('#cel-enlaces button').allTextContents()).join('|') === 'Copiar enlace Familia 1|Copiar enlace Familia 2');
 
 // ---- celular 1: enlace directo con familia; celular 2: escribe el código y elige familia
@@ -43,7 +43,7 @@ ok('celular: sin familia en la URL pregunta cuál es', true);
 await cel1.click('#familia [data-eq="2"]');
 await cel1.waitForSelector('#zumbador.activa');
 
-await host.waitForFunction(() => /Familia 1 ✓ · Familia 2 ✓/.test(document.querySelector('#cara-celulares').textContent), null, { timeout: 15000 });
+await host.waitForFunction(() => document.querySelectorAll('#cara-celulares [data-listo="1"]').length === 2, null, { timeout: 15000 });
 ok('el anfitrión ve conectados los dos celulares', true, await txt(host, '#cara-celulares'));
 await cel0.waitForFunction(() => !document.querySelector('#gran').disabled, null, { timeout: 15000 });
 await cel1.waitForFunction(() => !document.querySelector('#gran').disabled, null, { timeout: 15000 });
@@ -89,7 +89,7 @@ ok('"Repetir zumbadores" reabre los botones de los celulares', true);
 
 // ---- un celular se va
 await cel1.close();
-await host.waitForFunction(() => /Familia 2 ✗/.test(document.querySelector('#cara-celulares').textContent), null, { timeout: 20000 });
+await host.waitForFunction(() => document.querySelectorAll('#cara-celulares [data-listo]')[1]?.dataset.listo === '0', null, { timeout: 20000 });
 ok('al cerrar un celular el anfitrión lo ve desconectado', true, await txt(host, '#cara-celulares'));
 
 ok('sin errores de consola/JS', errores.length === 0, errores.join(' || ').slice(0, 400));

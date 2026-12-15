@@ -125,7 +125,7 @@ for (const vp of VPS) {
     await marcar(host, vp, 'host-cara-a-cara-esperando-tv', { completa: false });
     await tv.goto(`${JUEGO}/publico.html?sala=${codigo}`); await tv.waitForSelector('#juego.activa', { timeout: 15000 });
     await cel.goto(`${JUEGO}/zumbador.html?sala=${codigo}&equipo=1`); await cel.waitForSelector('#zumbador.activa');
-    await host.waitForFunction(() => /Familia 1 ✓/.test(document.querySelector('#cara-celulares').textContent), null, { timeout: 15000 });
+    await host.waitForFunction(() => document.querySelector('#cara-celulares [data-listo]')?.dataset.listo === '1', null, { timeout: 15000 });
     await marcar(host, vp, 'host-cara-a-cara-abierto', { completa: false }); await marcar(tv, { ...vp, movil: false }, 'tv-cara-a-cara-abierto'); await marcar(cel, { nombre: vp.nombre, movil: true }, 'celular-zumbador-abierto', { completa: false });
     await host.keyboard.press('l'); await host.waitForFunction(() => document.querySelector('#cara-estado').textContent.includes('Responde Familia 2'));
     await marcar(host, vp, 'host-cara-a-cara-responde', { completa: false }); await marcar(tv, { ...vp, movil: false }, 'tv-cara-a-cara-zumbo'); await marcar(cel, { nombre: vp.nombre, movil: true }, 'celular-perdio', { completa: false });

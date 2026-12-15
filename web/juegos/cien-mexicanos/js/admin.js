@@ -1,4 +1,4 @@
-import { $, crearDb, msg, pantalla, boton, slug, accion, llamarIA, montarAcceso } from '../../../shared/gc.js';
+import { $, conIcono, crearDb, msg, pantalla, boton, slug, accion, llamarIA, montarAcceso } from '../../../shared/gc.js';
 import { ENV } from './env.js';
 import { validarPregunta } from './questions.js';
 
@@ -168,14 +168,14 @@ $('#form-gen').addEventListener('submit', async e => {
       q.respuestas.forEach(x => ol.append(Object.assign(document.createElement('li'), { textContent: `${x.texto} — ${x.puntos}` })));
       const estado = Object.assign(document.createElement('strong'), { textContent: '' });
       const acc = document.createElement('div'); acc.className = 'acciones';
-      const resolver = async (nuevo, texto) => {
+      const resolver = async (nuevo, texto, ico) => {
         const { error } = await db.from('preguntas').update({ estado: nuevo }).eq('id', q.id);
         if (error) return msg(error.code === '23514' ? 'No se puede aprobar: necesita 5 respuestas con puntos de mayor a menor.' : 'Error: ' + error.message, 'error');
-        acc.replaceChildren(); estado.textContent = texto; t.style.opacity = '.7'; msg('');
+        acc.replaceChildren(); conIcono(estado, ico, texto); t.style.opacity = '.7'; msg('');
         return true;
       };
-      const aprobar = boton('Aprobar y guardar', 'verde', () => resolver('aprobada', '✓ Aprobada: ya está en el banco'));
-      const descartar = boton('Descartar', 'rojo', () => resolver('rechazada', '✗ Descartada'));
+      const aprobar = boton('Aprobar y guardar', 'verde', () => resolver('aprobada', 'Aprobada: ya está en el banco', 'check'));
+      const descartar = boton('Descartar', 'rojo', () => resolver('rechazada', 'Descartada', 'x'));
       acc.append(aprobar, descartar);
       t.append(Object.assign(document.createElement('h3'), { textContent: q.titulo }), ol, acc, estado);
       lista.append(t);

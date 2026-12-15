@@ -53,3 +53,6 @@ input[type=range] { padding:0; min-height:32px; accent-color:var(--dorado); }
   details > summary { padding:10px 0; }
   .fila5 { grid-template-columns:1fr 72px; }
 }
+
+/* Íconos (shared/iconos.svg): siguen el color y tamaño del texto */
+.ico { width:1em; height:1em; vertical-align:-.125em; fill:currentColor; flex:none; }

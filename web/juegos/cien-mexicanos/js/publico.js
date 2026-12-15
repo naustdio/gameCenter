@@ -1,5 +1,5 @@
 import { crearCanalLocal, crearCanalRealtime, esSalaEnLinea, limpiarSala } from './channel.js';
-import { crearDb } from '../../../shared/gc.js';
+import { crearDb, conIcono } from '../../../shared/gc.js';
 import { pintarMarcador, pintarTablero, pintarStrikes, aplicarApariencia } from './render.js';
 import { configurarAudio, sonar, detener, prepararAudio } from './audio.js';
 import { confetti } from './confetti.js';
@@ -25,10 +25,10 @@ $('#form-codigo').addEventListener('submit', e => {
 if (!sala) ir('codigo');
 else {
   try { canal = esSalaEnLinea(sala) ? crearCanalRealtime(await crearDb(), sala) : crearCanalLocal(sala); }
-  catch { $('#conexion').textContent = '⚠ No se pudo conectar con el Game Center.'; }
+  catch { conIcono($('#conexion'), 'warning', 'No se pudo conectar con el Game Center.'); }
 }
 
-canal?.alEstado(e => { $('#conexion').textContent = e === 'error' ? '⚠ Sin conexión con el servidor. Reintentando…' : ''; });
+canal?.alEstado(e => { e === 'error' ? conIcono($('#conexion'), 'warning', 'Sin conexión con el servidor. Reintentando…') : $('#conexion').replaceChildren(); });
 canal?.alRecibir(m => {
   hayAnfitrion = true;
   if (m.t === 'estado') pintar(m.g, m.ui, m.fin);
@@ -114,8 +114,9 @@ function pintarRondaFinal(f) {
     : f.parcial !== null ? `Puntos del jugador ${f.jugador + 1}: ${f.parcial}` : '';
   $('#rfp-msg').textContent = ({
     listo: '¡Preparados! Ronda final.', entre: 'El jugador 2 sale al escenario…', cierre: '¡Vamos a ver cuánto sumaron!',
-    resultado: f.gano ? `🏆 ¡PREMIO MAYOR!${f.premio ? ' ' + f.premio : ''}` : `Se quedaron en ${f.total}: faltaron ${f.meta - f.total}`,
+    resultado: f.gano ? `¡PREMIO MAYOR!${f.premio ? ' ' + f.premio : ''}` : `Se quedaron en ${f.total}: faltaron ${f.meta - f.total}`,
   })[f.fase] ?? '';
+  if (f.fase === 'resultado' && f.gano) conIcono($('#rfp-msg'), 'trophy', $('#rfp-msg').textContent);
   $('#rfp-msg').classList.toggle('gano', f.fase === 'resultado' && !!f.gano);
 }
 
@@ -128,7 +129,7 @@ function pintar(g, nuevaUi, fin) {
     clearTimeout(avisoT); $('#aviso').hidden = true;
     const top = Math.max(...g.familias.map(f => f.puntos));
     const ws = g.familias.filter(f => f.puntos === top);
-    $('#ganador').textContent = ws.length === 1 ? '🏆 ' + ws[0].nombre : '¡Empate!';
+    if (ws.length === 1) conIcono($('#ganador'), 'trophy', ws[0].nombre); else $('#ganador').textContent = '¡Empate!';
     const resumen = $('#resumen');
     resumen.replaceChildren(...g.familias.map(f => Object.assign(document.createElement('div'), { textContent: `${f.nombre}: ${f.puntos}` })));
     return ir('final');

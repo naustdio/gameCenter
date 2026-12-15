@@ -4,7 +4,7 @@ import { cargarBanco, cargarCustom, store, estadoBanco } from './sources.js';
 import { sonar, detener, configurarAudio } from './audio.js';
 import { confetti } from './confetti.js';
 import { crearCanalLocal, crearCanalRealtime, codigoSala, instantaneaPublica, LARGO_LINEA, LARGO_LOCAL } from './channel.js';
-import { crearDb } from '../../../shared/gc.js';
+import { crearDb, conIcono, icono } from '../../../shared/gc.js';
 import { pintarMarcador, pintarTablero, pintarStrikes, aplicarApariencia } from './render.js';
 import { cargarConfig, guardarConfig, normalizar, TEMAS } from './config.js';
 
@@ -48,9 +48,9 @@ function abrirPublica() {
 }
 function marcarPublica() {
   const el = $('#estado-publica');
-  if (!canal) el.textContent = '📺 Sin pantalla pública';
-  else if (enLinea()) el.textContent = estadoCanal === 'error' ? '⚠ Sin conexión con el Game Center' : publicoAbierto ? `📺 Pantalla conectada (sala ${sala})` : `📺 Esperando la pantalla… sala ${sala}`;
-  else el.textContent = publicoAbierto ? '📺 Pantalla pública conectada' : '📺 Sin pantalla pública';
+  if (!canal) conIcono(el, 'television', 'Sin pantalla pública');
+  else if (enLinea()) estadoCanal === 'error' ? conIcono(el, 'warning', 'Sin conexión con el Game Center') : conIcono(el, 'television', publicoAbierto ? `Pantalla conectada (sala ${sala})` : `Esperando la pantalla… sala ${sala}`);
+  else conIcono(el, 'television', publicoAbierto ? 'Pantalla pública conectada' : 'Sin pantalla pública');
   const panel = $('#sala-linea');
   panel.hidden = !(canal && enLinea() && !publicoAbierto && salaVisible);
   if (!panel.hidden) {
@@ -228,7 +228,7 @@ function render(nuevaPregunta = false) {
   for (const id of ['#btn-x', '#btn-todas', '#btn-timer']) $(id).disabled = g.cerrada || !!g.cara;   // durante el cara a cara solo se usa su panel
   $('#btn-sig').disabled = !g.cerrada;
   $('#btn-sig').textContent = ultima ? 'Ver resultado' : 'Siguiente';
-  $('#btn-timer').textContent = '⏱ ' + (timer ? segundos : config.segundos);
+  $('#t-num').textContent = timer ? segundos : config.segundos;
   emitir(); guardarPartida();
 }
 
@@ -285,9 +285,12 @@ function panelCara() {
   }
   $('#cara-estado').textContent = texto;
   // Celulares como zumbadores (solo con la pantalla pública en otro dispositivo)
-  const lineas = enLinea() ? `📱 Celulares: ${nombreEq(0)} ${celulares[0] ? '✓' : '✗'} · ${nombreEq(1)} ${celulares[1] ? '✓' : '✗'}`
-    : '📱 Para zumbar con celulares elige "Pantalla pública en otro dispositivo" en la configuración.';
-  $('#cara-celulares').textContent = lineas;
+  const cel = $('#cara-celulares');
+  if (enLinea()) {
+    // cada familia lleva data-listo (1 = su celular está conectado) para poder verificarlo sin depender del ícono
+    const fam = i => { const s = document.createElement('span'); s.dataset.listo = celulares[i] ? '1' : '0'; s.append(`${nombreEq(i)} `, icono(celulares[i] ? 'check' : 'x')); return s; };
+    cel.replaceChildren(icono('device-mobile'), ' Celulares: ', fam(0), ' · ', fam(1));
+  } else conIcono(cel, 'device-mobile', 'Para zumbar con celulares elige "Pantalla pública en otro dispositivo" en la configuración.');
   $('#cel-enlaces').hidden = !enLinea();
   document.querySelectorAll('#cel-enlaces [data-eq]').forEach(b => { b.textContent = `Copiar enlace ${nombreEq(+b.dataset.eq)}`; });
   $('#cara-acc').replaceChildren(...acciones);
@@ -310,8 +313,8 @@ function hacerStrike(extra = {}) {
   return true;
 }
 let toastT;
-function avisoLocal(texto) {
-  const t = $('#toast'); t.textContent = texto; t.hidden = false;
+function avisoLocal(texto, ico) {
+  const t = $('#toast'); ico ? conIcono(t, ico, texto) : t.textContent = texto; t.hidden = false;
   $('#btn-timer').classList.add('parpadeo');
   clearTimeout(toastT);
   toastT = setTimeout(() => { t.hidden = true; $('#btn-timer').classList.remove('parpadeo'); }, config.avisoSeg * 1000);
@@ -325,20 +328,20 @@ $('#btn-fin').onclick = () => confirm('¿Terminar la partida?') && terminar();
 function detenerTimer() {
   if (timer) { clearInterval(timer); timer = null; sfx('timer', true); }
   enviar({ t: 'reloj', seg: null });
-  $('#btn-timer').textContent = '⏱ ' + config.segundos;
+  $('#t-num').textContent = config.segundos;
 }
 $('#btn-timer').onclick = () => {
   if (timer) return detenerTimer();
   segundos = config.segundos; sfx('timer');
   enviar({ t: 'reloj', seg: segundos });
-  $('#btn-timer').textContent = '⏱ ' + segundos;
+  $('#t-num').textContent = segundos;
   timer = setInterval(() => {
     segundos--;
-    $('#btn-timer').textContent = '⏱ ' + segundos;
+    $('#t-num').textContent = segundos;
     enviar({ t: 'reloj', seg: segundos });
     if (segundos <= 0) {
       detenerTimer();
-      avisoLocal('⏱ ¡Se acabó el tiempo!');
+      avisoLocal('¡Se acabó el tiempo!', 'timer');
       if (!(config.tiempoCuentaStrike && hacerStrike({ tiempo: true }))) { sfx('incorrecto'); avisar('tiempo'); }
     }
   }, 1000);
@@ -348,7 +351,7 @@ function terminar() {
   detenerTimer();
   fin = true;
   const w = G.ganador(g);
-  $('#ganador').textContent = w ? '🏆 ' + w.nombre : '¡Empate!';
+  if (w) conIcono($('#ganador'), 'trophy', w.nombre); else $('#ganador').textContent = '¡Empate!';
   const res = $('#resumen');
   res.replaceChildren(...g.familias.map(f => Object.assign(document.createElement('div'), { textContent: `${f.nombre}: ${f.puntos}` })),
     Object.assign(document.createElement('div'), { textContent: `Rondas jugadas: ${g.ronda}` }));
@@ -387,7 +390,7 @@ function pintarRelojFinal() { const r = $('#rf-reloj'); r.hidden = !timerFinal; 
 
 function responderRF(indice) {
   const r = G.responderFinal(g, indice);
-  if (r === 'repetida') { sfx('incorrecto'); renderFinal('✗ Esa respuesta ya la dijo el jugador 1: pide otra.'); return; }
+  if (r === 'repetida') { sfx('incorrecto'); renderFinal('Esa respuesta ya la dijo el jugador 1: pide otra.'); return; }
   if (!r) return;
   sfx(indice === null ? 'incorrecto' : 'correcto');
   if (r === 'fin') detenerFinal();
@@ -408,7 +411,7 @@ function renderFinal(aviso = '') {
     cierre: 'El jugador 2 terminó. ¿Listos para revelar el resultado?',
     resultado: '',
   }[f.fase];
-  $('#rf-estado').textContent = aviso || estado;
+  if (aviso) conIcono($('#rf-estado'), 'x', aviso); else $('#rf-estado').textContent = estado;
   $('#rf-fam').hidden = f.fase !== 'listo';
   const activo = f.fase === 'j1' || f.fase === 'j2';
   $('#rf-turno').hidden = !activo;
@@ -445,7 +448,7 @@ function renderFinal(aviso = '') {
     renderFinal();
   }));
   if (f.fase === 'resultado') {
-    $('#rf-estado').textContent = t.gano ? `🏆 ¡${f.premio ? 'Premio mayor: ' + f.premio : 'Premio mayor'}! ${t.total} puntos (meta ${f.meta}).` : `Se quedaron en ${t.total} puntos: faltaron ${f.meta - t.total} para la meta.`;
+    { const e = $('#rf-estado'), m = t.gano ? `¡${f.premio ? 'Premio mayor: ' + f.premio : 'Premio mayor'}! ${t.total} puntos (meta ${f.meta}).` : `Se quedaron en ${t.total} puntos: faltaron ${f.meta - t.total} para la meta.`; if (t.gano) conIcono(e, 'trophy', m); else e.textContent = m; }
     acc.push(btn('Volver a la pantalla final', 'grande', () => { G.saltarFinal(g); renderFinal(); }));
   }
   $('#rf-acc').replaceChildren(...acc);
