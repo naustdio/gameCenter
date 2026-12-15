@@ -29,3 +29,11 @@ Requiere el servidor del juego (`python3 -m http.server 8000`) y el Game Center 
 - Si la TV se cierra o se desconecta, el anfitrión lo ve ("Esperando la pantalla…") y al volver recupera el estado actual.
 - **Límite conocido:** el código de sala es el único control de acceso; quien lo conozca puede enviar mensajes a esa sala. Es razonable para una sala familiar; cada partida genera un código nuevo.
 - Prueba en navegador real con dos dispositivos aislados: `test/e2e/sala-linea.mjs`.
+
+## Cara a cara
+Al empezar cada ronda (configurable: cada ronda / solo la primera / desactivado; solo con 2 familias) un jugador de cada familia zumba:
+1. **Zumbadores abiertos.** El primero en zumbar bloquea al otro: tecla **A** (familia 1), tecla **L** (familia 2) o los botones "Zumbó …" del anfitrión.
+2. **Responde quien zumbó.** El anfitrión toca esa respuesta en el tablero, o "No está en el tablero". Si es la #1, gana el control al instante; si no, responde la otra familia.
+3. **Gana la respuesta más popular** y esa familia decide **Jugar** o **Pasar** (eso fija quién juega la ronda). Si nadie acierta: "Repetir zumbadores" o "Saltar cara a cara".
+La pantalla pública muestra el banner ¡CARA A CARA!, quién zumbó y quién gana el control. Durante el cara a cara el strike, el reloj y "Dar a…" están bloqueados.
+- Pruebas: `test/engine.test.mjs` (reglas) y `test/e2e/cara-a-cara.mjs` (navegador real).

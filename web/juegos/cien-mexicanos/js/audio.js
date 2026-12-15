@@ -16,7 +16,22 @@ export function configurarAudio({ volumen: v = 100, silencio: m = false } = {}) 
 }
 configurarAudio();
 
+let ctx = null;
+// Zumbador sintetizado: sin archivo de audio. El navegador exige un gesto del usuario antes de dejar sonar un AudioContext.
+function zumbidoSintetico() {
+  try {
+    ctx ??= new (globalThis.AudioContext || globalThis.webkitAudioContext)();
+    ctx.resume?.();
+    const o = ctx.createOscillator(), amp = ctx.createGain();
+    o.type = 'square'; o.frequency.setValueAtTime(196, ctx.currentTime); o.frequency.linearRampToValueAtTime(147, ctx.currentTime + 0.4);
+    amp.gain.setValueAtTime(0.3 * volumen, ctx.currentTime); amp.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+    o.connect(amp).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.5);
+  } catch { /* sin audio */ }
+}
+export function prepararAudio() { try { ctx ??= new (globalThis.AudioContext || globalThis.webkitAudioContext)(); ctx.resume?.(); } catch { /* sin audio */ } }
+
 export function sonar(nombre) {
+  if (nombre === 'zumbador') { if (!silencio) zumbidoSintetico(); return; }
   const a = sonidos[nombre];
   if (!a || silencio) return;
   a.currentTime = 0;

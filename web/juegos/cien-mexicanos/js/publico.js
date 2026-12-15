@@ -1,7 +1,7 @@
 import { crearCanalLocal, crearCanalRealtime, esSalaEnLinea, limpiarSala } from './channel.js';
 import { crearDb } from '../../../shared/gc.js';
 import { pintarMarcador, pintarTablero, pintarStrikes, aplicarApariencia } from './render.js';
-import { configurarAudio, sonar, detener } from './audio.js';
+import { configurarAudio, sonar, detener, prepararAudio } from './audio.js';
 import { confetti } from './confetti.js';
 
 const $ = s => document.querySelector(s);
@@ -13,7 +13,7 @@ let ui = { donde: 'auto' }, hayAnfitrion = false;
 function ir(id) { document.querySelectorAll('.pantalla').forEach(p => p.classList.toggle('activa', p.id === id)); }
 
 // Los navegadores bloquean el audio hasta que el usuario interactúa con la página.
-$('#activar').onclick = () => { sonar('inicio'); detener('inicio'); $('#activar').remove(); };
+$('#activar').onclick = () => { prepararAudio(); sonar('inicio'); detener('inicio'); $('#activar').remove(); };
 
 $('#form-codigo').addEventListener('submit', e => {
   e.preventDefault();
@@ -57,6 +57,23 @@ function mostrarAviso({ tipo, n = 1, seg = 2.5, tiempo = false }) {
   avisoT = setTimeout(() => { a.classList.add('sale'); avisoT = setTimeout(() => { a.hidden = true; }, 400); }, seg * 1000);
 }
 
+function pintarCara(c, familias) {
+  const el = $('#cara-pub');
+  el.hidden = !c;
+  if (!c) return;
+  const eq = el.querySelectorAll('.cara-eq');
+  familias.slice(0, 2).forEach((f, i) => {
+    eq[i].textContent = f.nombre; eq[i].style.setProperty('--c', f.color);
+    eq[i].classList.toggle('zumbo', c.buzz === i);
+    eq[i].classList.toggle('gana', c.fase === 'decide' && c.ganador === i);
+  });
+  const n = i => familias[i]?.nombre ?? '';
+  el.querySelector('.cara-msg').textContent = {
+    abierto: '¡Zumbadores listos!', responde1: `Responde ${n(c.buzz)}`, responde2: `Ahora responde ${n(c.buzz === null ? null : 1 - c.buzz)}`,
+    decide: `${n(c.ganador)} gana el control… ¿jugar o pasar?`, nulo: 'Nadie acertó. ¡Otra vez!',
+  }[c.fase] ?? '';
+}
+
 function relojPintar(seg) {
   const r = $('#reloj');
   r.hidden = seg == null;
@@ -80,6 +97,7 @@ function pintar(g, nuevaUi, fin) {
   if (!g.ronda) return ir('espera');
   ir('juego');
   pintarMarcador($('#familias'), g);
+  pintarCara(g.cara, g.familias);
   $('#ronda').textContent = 'Ronda ' + g.ronda + (g.rondasMax ? ' de ' + g.rondasMax : '') + (g.objetivo ? ` · meta ${g.objetivo}` : '');
   $('#banco').textContent = g.banco;
   $('#mult').textContent = g.mult > 1 ? 'x' + g.mult : '';

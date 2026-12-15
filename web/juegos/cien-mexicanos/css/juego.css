@@ -73,3 +73,15 @@ body.vista-publica { overflow:hidden; }
 /* Pantallas de espera y de código de la pantalla pública: logo y contenido centrados */
 #espera.activa, #codigo.activa { display:flex; flex-direction:column; align-items:center; gap:18px; padding-top:6vh; text-align:center; }
 #codigo .panel { width:100%; }
+
+/* Cara a cara */
+.familia.zumbo { box-shadow:0 0 0 4px var(--c), 0 0 40px var(--c); transform:scale(1.06); }
+.cara-pub { text-align:center; background:#0009; border:3px solid var(--dorado); border-radius:14px; padding:6px 14px; margin:4px auto; max-width:760px; width:100%; animation:pop .3s; }
+.cara-titulo { color:var(--dorado); font-weight:900; letter-spacing:.15em; font-size:clamp(1rem,3.4vh,1.8rem); }
+.cara-vs { display:flex; gap:14px; align-items:center; justify-content:center; font-size:clamp(1rem,3.6vh,2rem); }
+.cara-eq { padding:2px 16px; border-radius:10px; border:3px solid var(--c, #fff); opacity:.75; transition:all .2s; }
+.cara-eq.zumbo { opacity:1; background:var(--c); color:#fff; transform:scale(1.12); box-shadow:0 0 24px var(--c); }
+.cara-eq.gana { opacity:1; background:var(--dorado); color:#111; border-color:var(--dorado); transform:scale(1.12); }
+.cara-msg { font-size:clamp(.95rem,3vh,1.5rem); min-height:1.2em; }
+.vista-publica #juego .cara-pub { flex:none; margin:0 auto; }
+#cara p { margin:0; }

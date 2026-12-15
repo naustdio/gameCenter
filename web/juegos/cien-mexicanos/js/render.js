@@ -13,7 +13,8 @@ export function pintarMarcador(el, g, { onTurno = null } = {}) {
   g.familias.forEach((f, i) => {
     const d = el.children[i];
     d.style.setProperty('--c', f.color);
-    d.classList.toggle('turno', g.turno === i);
+    d.classList.toggle('turno', !g.cara && g.turno === i);   // en el cara a cara todavía no hay turno
+    d.classList.toggle('zumbo', g.cara?.buzz === i);
     d.querySelector('.nombre').textContent = f.nombre;
     d.querySelector('.pts').textContent = f.puntos;
   });

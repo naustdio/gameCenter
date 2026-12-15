@@ -104,3 +104,67 @@ test('robo guiado: el banco va al ladrón o, si falla, al equipo en turno', () =
   g = nueva(); resolverRobo(g, null); assert.equal(g.familias[1].puntos, 50);
   g = iniciarRonda(nuevaPartida({ familias: ['A', 'B'] }), mk('r')); assert.equal(resolverRobo(g, 1), 0); assert.equal(g.cerrada, false);
 });
+
+// ---------- Cara a cara ----------
+import { zumbar, responderCara, decidirCara, repetirCara, saltarCara } from '../js/engine.js';
+const conCara = (modo = 'cada', familias = ['A', 'B']) => iniciarRonda(nuevaPartida({ familias, cara: modo }), mk('q'));
+
+test('cara a cara: arranca según la configuración y solo con 2 familias', () => {
+  assert.equal(conCara('cada').cara.fase, 'abierto');
+  assert.equal(conCara('no').cara, null);
+  assert.equal(conCara('cada', ['A', 'B', 'C']).cara, null);
+  const g = nuevaPartida({ familias: ['A', 'B'], cara: 'primera' });
+  iniciarRonda(g, mk('1')); assert.ok(g.cara); g.cara = null;
+  iniciarRonda(g, mk('2')); assert.equal(g.cara, null);
+});
+test('cara a cara: solo el primer zumbido cuenta', () => {
+  const g = conCara();
+  assert.ok(zumbar(g, 1)); assert.ok(!zumbar(g, 0)); assert.equal(g.cara.buzz, 1); assert.equal(g.cara.fase, 'responde1');
+  assert.ok(!zumbar(conCara(), 5), 'equipo inválido');
+});
+test('cara a cara: la respuesta #1 gana el control al instante y suma al banco', () => {
+  const g = conCara(); zumbar(g, 0); responderCara(g, 0);
+  assert.equal(g.cara.fase, 'decide'); assert.equal(g.cara.ganador, 0); assert.equal(g.banco, 50);
+});
+test('cara a cara: si el primero no da la #1 responde el otro y gana la más popular', () => {
+  const g = conCara(); zumbar(g, 0); responderCara(g, 3);          // 4ª respuesta
+  assert.equal(g.cara.fase, 'responde2');
+  responderCara(g, 1);                                              // la otra familia da la 2ª
+  assert.equal(g.cara.ganador, 1); assert.equal(g.cara.fase, 'decide'); assert.equal(g.banco, 45 + 35);
+});
+test('cara a cara: si el segundo da una respuesta menos popular gana el primero', () => {
+  const g = conCara(); zumbar(g, 1); responderCara(g, 1); responderCara(g, 4);
+  assert.equal(g.cara.ganador, 1);
+});
+test('cara a cara: uno acierta y el otro no, gana quien acertó', () => {
+  const g = conCara(); zumbar(g, 0); responderCara(g, null); responderCara(g, 2);
+  assert.equal(g.cara.ganador, 1);
+  const h = conCara(); zumbar(h, 0); responderCara(h, 2); responderCara(h, null);
+  assert.equal(h.cara.ganador, 0);
+});
+test('cara a cara: nadie acierta → nulo, y se puede repetir conservando el banco', () => {
+  const g = conCara(); zumbar(g, 0); responderCara(g, null); responderCara(g, null);
+  assert.equal(g.cara.fase, 'nulo'); assert.ok(!decidirCara(g, true));
+  assert.ok(repetirCara(g)); assert.equal(g.cara.fase, 'abierto'); assert.equal(g.cara.buzz, null);
+});
+test('cara a cara: repetir una respuesta ya revelada cuenta como "no está"', () => {
+  const g = conCara(); zumbar(g, 0); responderCara(g, 2);
+  responderCara(g, 2);                                              // el otro dice la misma
+  assert.equal(g.cara.intentos[1].rango, null); assert.equal(g.cara.ganador, 0);
+  assert.equal(g.banco, 40);                                        // no se suma dos veces
+});
+test('cara a cara: índices inválidos y fases equivocadas se rechazan', () => {
+  const g = conCara(); assert.ok(!responderCara(g, 0), 'antes de zumbar');
+  zumbar(g, 0); responderCara(g, 99); assert.equal(g.cara.intentos[0].rango, null); assert.equal(g.banco, 0);
+  assert.ok(!decidirCara(g, true), 'antes de decidir');
+});
+test('cara a cara: decidir jugar o pasar fija el turno y cierra el cara a cara', () => {
+  let g = conCara(); zumbar(g, 1); responderCara(g, 0);
+  assert.ok(decidirCara(g, true)); assert.equal(g.turno, 1); assert.equal(g.cara, null);
+  g = conCara(); zumbar(g, 1); responderCara(g, 0);
+  assert.ok(decidirCara(g, false)); assert.equal(g.turno, 0);
+});
+test('cara a cara: bloquea strikes mientras dura y saltarlo lo cancela', () => {
+  const g = conCara(); assert.ok(!strike(g));
+  assert.ok(saltarCara(g)); assert.ok(strike(g)); assert.ok(!saltarCara(g));
+});

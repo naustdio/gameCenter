@@ -42,6 +42,14 @@
         <label id="l-rondas">Rondas (0 = sin fin)<input name="rondas" type="number" min="0" max="50"></label>
         <label id="l-objetivo">Puntos para ganar<input name="objetivo" type="number" min="50" max="5000" step="50"></label>
       </div>
+      <label>Cara a cara al empezar la ronda
+        <select name="caraACara">
+          <option value="cada">En cada ronda</option>
+          <option value="primera">Solo en la primera ronda</option>
+          <option value="no">Desactivado (el anfitrión elige el turno)</option>
+        </select>
+      </label>
+      <small>Un jugador de cada familia zumba y quien dé la respuesta más popular decide si juega o pasa. Solo con 2 familias.</small>
       <label class="check"><input type="checkbox" name="tiempoCuentaStrike"> Si se acaba el tiempo, cuenta como strike</label>
       <div class="fila">
         <label>Multiplicador inicial<select name="mult"><option value="1">x1</option><option value="2">x2</option><option value="3">x3</option></select></label>
@@ -93,6 +101,12 @@
     <label class="mini">Multiplicador <select id="mult"><option value="1">x1</option><option value="2">x2</option><option value="3">x3</option></select></label>
     <small id="estado-publica"></small>
   </div>
+  <section id="cara" class="panel ancho" hidden>
+    <h3>¡Cara a cara!</h3>
+    <p id="cara-estado"></p>
+    <div id="cara-acc" class="botones"></div>
+    <small>Teclas de zumbador: <b>A</b> = familia 1 · <b>L</b> = familia 2</small>
+  </section>
   <section id="sala-linea" class="panel ancho" hidden>
     <h3>Pantalla pública en otro dispositivo</h3>
     <p>1. En la TV o tablet abre: <b id="sala-url"></b></p>

@@ -23,6 +23,7 @@ ok('el banco carga desde el Game Center', banco.includes('Game Center'), banco);
 const cats = await host.locator('#categorias label').count();
 ok('hay categorías (temáticas) para filtrar', cats >= 15, `${cats}`);
 await host.fill('input[name=segundos]', '5');
+await host.selectOption('select[name=caraACara]', 'no');
 await host.screenshot({ path: `${OUT}/01-config.png`, fullPage: true });
 
 const [pub] = await Promise.all([ctx.waitForEvent('page'), host.click('#form-config button[type=submit]')]);

@@ -89,7 +89,7 @@ function escribirForm(c) {
   f.nEquipos.value = c.equipos.length;
   $('#equipos').replaceChildren(...[0, 1, 2, 3].map(filaEquipo));
   [0, 1, 2, 3].forEach(i => { f['eq' + i].value = c.equipos[i]?.nombre || `Familia ${i + 1}`; f['col' + i].value = c.equipos[i]?.color || G.COLORES[i]; });
-  for (const k of ['strikes', 'segundos', 'modo', 'rondas', 'objetivo', 'mult', 'multFinal', 'pantalla', 'volumen', 'donde', 'tema', 'fuente', 'avisoSeg']) f[k].value = c[k];
+  for (const k of ['strikes', 'segundos', 'modo', 'rondas', 'objetivo', 'mult', 'multFinal', 'caraACara', 'pantalla', 'volumen', 'donde', 'tema', 'fuente', 'avisoSeg']) f[k].value = c[k];
   for (const k of ['robo', 'tiempoCuentaStrike', 'banco', 'custom', 'verPregunta', 'silencio']) f[k].checked = c[k];
   actualizarForm();
 }
@@ -104,7 +104,7 @@ function leerForm() {
   const n = +f.nEquipos.value;
   return normalizar({
     equipos: Array.from({ length: n }, (_, i) => ({ nombre: f['eq' + i].value.trim(), color: f['col' + i].value })),
-    strikes: f.strikes.value, segundos: f.segundos.value, robo: f.robo.checked, tiempoCuentaStrike: f.tiempoCuentaStrike.checked, modo: f.modo.value, rondas: f.rondas.value,
+    caraACara: f.caraACara.value, strikes: f.strikes.value, segundos: f.segundos.value, robo: f.robo.checked, tiempoCuentaStrike: f.tiempoCuentaStrike.checked, modo: f.modo.value, rondas: f.rondas.value,
     objetivo: f.objetivo.value, mult: f.mult.value, multFinal: f.multFinal.value,
     banco: f.banco.checked, custom: f.custom.checked,
     categorias: [...document.querySelectorAll('#categorias input:checked')].map(i => i.value), verPregunta: f.verPregunta.checked,
@@ -154,7 +154,7 @@ $('#form-config').addEventListener('submit', async e => {
   try { await abrirCanal(); } catch { return mostrarAviso('No se pudo preparar la pantalla pública en línea. ¿Está encendido el Game Center?'); }
   g = G.nuevaPartida({
     familias: config.equipos, mult: config.mult, multFinal: config.multFinal, maxStrikes: config.strikes, robo: config.robo,
-    rondas: config.modo === 'rondas' ? config.rondas : 0, objetivo: config.modo === 'puntos' ? config.objetivo : 0,
+    rondas: config.modo === 'rondas' ? config.rondas : 0, objetivo: config.modo === 'puntos' ? config.objetivo : 0, cara: config.caraACara,
   });
   fin = false;
   prepararJuego();
@@ -200,12 +200,13 @@ function botonesDar() {
       return b;
     }));
   }
-  g.familias.forEach((f, i) => { cont.children[i].textContent = 'Dar a ' + f.nombre; cont.children[i].disabled = g.cerrada; });
+  g.familias.forEach((f, i) => { cont.children[i].textContent = 'Dar a ' + f.nombre; cont.children[i].disabled = g.cerrada || !!g.cara; });
 }
 
 function render(nuevaPregunta = false) {
   pintarMarcador($('#familias'), g, { onTurno: i => { G.setTurno(g, i); render(); } });
   botonesDar();
+  panelCara();
   const ultima = G.ultimaRonda(g) || G.objetivoAlcanzado(g);
   $('#ronda').textContent = 'Ronda ' + g.ronda + (g.rondasMax ? ' de ' + g.rondasMax : '') + (g.objetivo ? ` · meta ${g.objetivo}` : '');
   $('#banco').textContent = g.banco;
@@ -215,7 +216,7 @@ function render(nuevaPregunta = false) {
   $('#pregunta').textContent = g.pregunta.titulo;
   pintarTablero($('#tablero'), { ronda: g.ronda, respuestas: g.pregunta.respuestas, reveladas: g.reveladas }, { host: true, onRevelar: revelar });
   pintarStrikes($('#strikes'), g.strikes);
-  for (const id of ['#btn-x', '#btn-todas']) $(id).disabled = g.cerrada;
+  for (const id of ['#btn-x', '#btn-todas', '#btn-timer']) $(id).disabled = g.cerrada || !!g.cara;   // durante el cara a cara solo se usa su panel
   $('#btn-sig').disabled = !g.cerrada;
   $('#btn-sig').textContent = ultima ? 'Ver resultado' : 'Siguiente';
   $('#btn-timer').textContent = '⏱ ' + (timer ? segundos : config.segundos);
@@ -236,7 +237,51 @@ function robo(ladron) {
   G.resolverRobo(g, ladron);   // cierra la ronda aunque el banco esté en 0
   G.revelarTodas(g); sfx('ganador'); render();
 }
-function revelar(i) { if (G.revelar(g, i)) { sfx('correcto'); render(); } }
+function revelar(i) {
+  if (g.cara) return responder(i);              // en el cara a cara, tocar el tablero = lo que respondió el jugador
+  if (G.revelar(g, i)) { sfx('correcto'); render(); }
+}
+
+// ---------- Cara a cara ----------
+const nombreEq = i => g.familias[i].nombre;
+function zumbo(i) { if (G.zumbar(g, i)) { sfx('zumbador'); render(); } }
+function responder(i) {
+  if (!G.responderCara(g, i)) return;
+  sfx(g.cara.intentos.at(-1).rango !== null ? 'correcto' : 'incorrecto');
+  render();
+}
+function decidir(jugar) { if (G.decidirCara(g, jugar)) { sfx('inicio'); render(); } }
+function repetirCara() { if (G.repetirCara(g)) render(); }
+function saltarCara() { if (G.saltarCara(g)) render(); }
+function panelCara() {
+  const panel = $('#cara');
+  panel.hidden = !g.cara;
+  if (!g.cara) return;
+  const c = g.cara, otro = c.buzz === null ? null : G.otroEquipo(c.buzz);
+  const btn = (txt, clase, fn) => Object.assign(document.createElement('button'), { type: 'button', className: 'btn ' + clase, textContent: txt, onclick: fn });
+  let texto, acciones;
+  if (c.fase === 'abierto') {
+    texto = `Zumbadores abiertos. El primero en zumbar bloquea al otro (A = ${nombreEq(0)} · L = ${nombreEq(1)}).`;
+    acciones = [btn(`Zumbó ${nombreEq(0)}`, 'verde', () => zumbo(0)), btn(`Zumbó ${nombreEq(1)}`, 'verde', () => zumbo(1)), btn('Saltar cara a cara', '', saltarCara)];
+  } else if (c.fase === 'responde1' || c.fase === 'responde2') {
+    const quien = c.fase === 'responde1' ? c.buzz : otro;
+    texto = `Responde ${nombreEq(quien)}: toca su respuesta en el tablero (o "No está").`;
+    acciones = [btn('No está en el tablero', 'rojo', () => responder(null)), btn('Repetir zumbadores', '', repetirCara)];
+  } else if (c.fase === 'decide') {
+    texto = `${nombreEq(c.ganador)} gana el control. ¿Qué decide?`;
+    acciones = [btn(`Jugar (${nombreEq(c.ganador)})`, 'verde', () => decidir(true)), btn(`Pasar (juega ${nombreEq(G.otroEquipo(c.ganador))})`, 'rojo', () => decidir(false))];
+  } else {
+    texto = 'Nadie acertó.';
+    acciones = [btn('Repetir zumbadores', 'verde', repetirCara), btn('Saltar cara a cara', '', saltarCara)];
+  }
+  $('#cara-estado').textContent = texto;
+  $('#cara-acc').replaceChildren(...acciones);
+}
+document.addEventListener('keydown', e => {
+  if (!g || g.cara?.fase !== 'abierto' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, select, textarea')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'a') zumbo(0); else if (k === 'l') zumbo(1);
+});
 function dar(i) {
   detenerTimer();
   if (g.cerrada) return;
