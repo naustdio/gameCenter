@@ -99,3 +99,22 @@ test('instantánea pública: sin pregunta o sin integrantes no rompe', () => {
   const s = snapE3(nuevaE3({ familias: ['A', 'B'] }), {}).g;
   assert.equal(s.jugador, null); assert.equal(s.resumen, null); assert.equal(s.turnoJ, null);
 });
+
+// ---------- E4: la TV ve nombres y preguntas pasadas, nunca respuestas ocultas ----------
+import { nuevaPartida as np4, iniciarFinal as if4, empezarTurnoFinal as et4, responderFinal as rf4, pasarFinal as pf4 } from '../js/engine.js';
+import { instantaneaPublica as snap4 } from '../js/channel.js';
+import { queSigue as qs4 } from '../js/engine.js';
+
+test('E4 instantánea: nombres de los jugadores y preguntas pendientes del que juega', () => {
+  const q = i => ({ titulo: 't' + i, categoria: 'x', respuestas: [0, 1, 2, 3, 4].map(k => ({ texto: 'r' + k, puntos: 50 - k * 5 })) });
+  const g = np4({ familias: [{ nombre: 'A', miembros: ['Ana', 'Beto'] }, 'B'] });
+  if4(g, [1, 2, 3, 4, 5].map(q), { familia: 0 });
+  assert.deepEqual(snap4(g, {}).g.final.nombres, ['Ana', 'Beto']); assert.deepEqual(snap4(g, {}).g.final.pendientes, []);
+  et4(g); pf4(g); rf4(g, 0); pf4(g);
+  const f = snap4(g, {}).g.final;
+  assert.deepEqual(f.pendientes, [0, 2]); assert.equal(f.idx, 3); assert.equal(f.fase, 'j1');
+  assert.equal(f.columnas[0][0], null, 'una pasada no muestra respuesta');
+  assert.match(qs4(snap4(g, {}).g, { seg: 7 }), /Responde Ana: le quedan 7 s/, 'la TV arma "qué sigue" con los nombres de la instantánea');
+  const nom = nuevaSin(); assert.deepEqual(nom.nombres, [null, null]);
+  function nuevaSin() { const h = np4({ familias: ['A', 'B'] }); if4(h, [q(1)], {}); return snap4(h, {}).g.final; }
+});

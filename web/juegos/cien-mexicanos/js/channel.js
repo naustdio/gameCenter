@@ -72,7 +72,7 @@ export function crearCanalRealtime(db, sala) {
   };
 }
 
-import { totalesFinal, jugadorActual, jugadorSiguiente, resumenRonda } from './engine.js';
+import { totalesFinal, pendientesFinal, jugadorActual, jugadorSiguiente, resumenRonda } from './engine.js';
 
 // Ronda final: la TV solo ve la columna del jugador que está jugando; las dos se revelan al final.
 function instantaneaFinal(g) {
@@ -84,7 +84,7 @@ function instantaneaFinal(g) {
   const t = totalesFinal(f);
   return {
     fase: f.fase, familia: g.familias[f.familia]?.nombre ?? '', color: g.familias[f.familia]?.color ?? '#fff',
-    jugador: f.jugador, idx: f.idx, meta: f.meta, premio: f.premio, segJ1: f.segJ1, segJ2: f.segJ2,
+    jugador: f.jugador, idx: f.idx, nombres: [f.jugadores?.[0] ?? null, f.jugadores?.[1] ?? null], pendientes: pendientesFinal(f), meta: f.meta, premio: f.premio, segJ1: f.segJ1, segJ2: f.segJ2,
     titulos: f.preguntas.map(q => q.titulo), columnas: [columna(0), columna(1)],
     parcial: activa === null ? null : t.jugador[activa],
     jugadores: revelado ? t.jugador : null, total: revelado ? t.total : null, gano: revelado ? t.gano : null,

@@ -239,6 +239,44 @@ for (const vp of VPS) {
     await marcar(host, vp, 'host-guiado-resumen-manual');
     await ch.close();
   });
+
+  // ---- 7. Ronda final (entrega 4): jugadores elegidos del registro y preguntas pasadas (pendientes); anfitrión + TV
+  await intentar(`${vp.nombre}: ronda final con jugadores y pasadas`, async () => {
+    const ch = await ctx(), ct = await browser.newContext({ viewport: vp.tv, hasTouch: vp.movil });
+    const host = await ch.newPage(), tv = await ct.newPage();
+    host.on('dialog', d => d.accept());
+    await host.goto(`${JUEGO}/`); await host.click('#menu [data-ir="config"]');
+    await host.waitForFunction(() => document.querySelector('#n-banco').textContent.includes('·'));
+    await host.uncheck('input[name=modoGuiado]'); await host.selectOption('select[name=caraACara]', 'no'); await host.fill('input[name=rondas]', '1');
+    await host.click('summary:has-text("Ronda final")'); await host.fill('input[name=finalSegJ1]', '60'); await host.fill('input[name=finalSegJ2]', '60');
+    await host.selectOption('select[name=pantalla]', 'linea');
+    await host.click('#form-config button[type=submit]'); await host.waitForSelector('#registro.activa'); await host.waitForSelector('#reg-codigo');
+    const codigo = (await host.textContent('#reg-codigo')).trim();
+    await tv.goto(`${JUEGO}/publico.html?sala=${codigo}`); await tv.waitForSelector('#roster:not([hidden])', { timeout: 15000 });
+    const agregar = async (i, n) => { const inp = host.locator(`.reg-fam[data-fam="${i}"] .reg-add input`); await inp.fill(n); await inp.press('Enter'); };
+    await agregar(0, 'Ana'); await agregar(0, 'Beto'); await agregar(1, 'Luis'); await agregar(1, 'Carla'); await agregar(1, 'Nombre de veinticuatro ch');
+    await host.click('#btn-empezar'); await host.waitForSelector('#juego.activa'); await tv.waitForSelector('#juego.activa');
+    await host.click('#tablero li:nth-child(1)'); await host.click('#dar button:has-text("Dar a Familia 2")'); await host.click('#btn-sig');
+    await host.waitForSelector('#final.activa'); await host.click('#btn-rf'); await host.waitForSelector('#rfinal.activa'); await tv.waitForSelector('#rondafinal.activa', { timeout: 10000 });
+    await host.selectOption('#rf-j2', '2');
+    await tv.waitForFunction(() => document.querySelector('#rfp-jugador').textContent.includes('Nombre de'), null, { timeout: 8000 });
+    await marcar(host, vp, 'host-ronda-final-eligiendo-jugadores'); await marcar(tv, { ...vp, movil: false }, 'tv-ronda-final-con-nombres-listo');
+    await host.click('#rf-acc button:has-text("Empezar jugador 1")'); await host.waitForSelector('#rf-turno:not([hidden])');
+    await host.click('#rf-pasar'); await host.click('#rf-resp button:nth-child(1)'); await host.click('#rf-pasar');
+    await tv.waitForFunction(() => document.querySelectorAll('#rfp-tabla .rf-fila.pasada').length === 2, null, { timeout: 8000 });
+    await marcar(host, vp, 'host-ronda-final-dos-pendientes'); await marcar(tv, { ...vp, movil: false }, 'tv-ronda-final-dos-pasadas');
+    await host.click('#rf-resp button:nth-child(1)'); await host.click('#rf-resp button:nth-child(1)');
+    await host.waitForFunction(() => document.querySelector('#rf-pregunta').textContent.includes('la pasaste antes'));
+    await marcar(host, vp, 'host-ronda-final-volviendo-a-pasada'); await marcar(tv, { ...vp, movil: false }, 'tv-ronda-final-volviendo-a-pasada');
+    await host.click('#rf-resp button:nth-child(1)'); await host.click('#rf-resp button:nth-child(1)');
+    await host.waitForFunction(() => document.querySelector('#rf-estado').textContent.includes('terminó'));
+    await host.click('#rf-acc button:has-text("Empezar jugador 2")'); await host.waitForSelector('#rf-turno:not([hidden])');
+    await marcar(host, vp, 'host-ronda-final-jugador2-con-nombre'); await marcar(tv, { ...vp, movil: false }, 'tv-ronda-final-jugador2-con-nombre');
+    await host.click('#rf-acc button:has-text("Terminar turno")'); await host.click('#rf-acc button:has-text("Revelar")');
+    await tv.waitForFunction(() => document.querySelector('#rfp-totales').textContent.includes('TOTAL'), null, { timeout: 8000 });
+    await marcar(host, vp, 'host-ronda-final-resultado-con-nombres'); await marcar(tv, { ...vp, movil: false }, 'tv-ronda-final-resultado-con-nombres');
+    await ch.close(); await ct.close();
+  });
 }
 await browser.close();
 

@@ -116,6 +116,14 @@ table.rf-host { width:100%; border-collapse:collapse; }
 .rf-fila .rf-c.visible { background:linear-gradient(#ffe27a,#f4c430); color:#111; font-weight:700; }
 .rf-fila .rf-c.oculta-col { opacity:.35; }
 .rf-fila.actual > div:first-child { box-shadow:0 0 0 3px #fff, 0 0 24px var(--dorado); }
+/* Pregunta pasada (pendiente de volver): texto y etiqueta con ícono, sin tapar el texto */
+.rf-q { gap:12px; }
+.rf-q .rf-txt { flex:1 1 auto; min-width:0; line-height:1.15; }
+.rf-pasada { flex:none; display:inline-flex; align-items:center; gap:6px; padding:2px 12px; border-radius:999px; background:var(--dorado); color:#1a1a1a; font-size:.7em; font-weight:700; white-space:nowrap; }
+.rf-pasada[hidden] { display:none; }
+.rf-pasada .ico { font-size:1.1em; }
+.rf-fila.pasada > .rf-q { border-style:dashed; }
+@media (max-width:640px) { .rf-q { gap:6px; padding:0 8px; } .rf-pasada { padding:4px; } .rf-pasada-t { display:none; } }   /* en pantalla angosta la etiqueta queda solo con el ícono para no tapar la pregunta */
 .rf-totales { text-align:center; font-size:clamp(1rem,3.6vh,2rem); color:var(--dorado); font-weight:700; min-height:1.2em; }
 .rf-msg { text-align:center; font-size:clamp(1.1rem,4.4vh,2.4rem); min-height:1.2em; }
 .rf-msg.gano { color:var(--dorado); font-weight:900; animation:pop .4s; }
@@ -137,6 +145,19 @@ table.rf-host { width:100%; border-collapse:collapse; }
 
 /* Selectores de la configuración: etiquetas que caben y espacio estable */
 #form-config label { margin:0; }
+/* Panel del turno de la ronda final del anfitrión: opciones claras, pendientes y espacios generosos */
+#rf-fam { gap:14px 24px; margin:14px 0 18px; }
+#rf-fam label { display:flex; align-items:center; gap:10px; margin:0; white-space:nowrap; }
+@media (max-width:640px) { #rf-fam label { width:100%; justify-content:space-between; } #rf-fam select { flex:1 1 auto; max-width:60%; } }
+.rf-opciones { display:flex; gap:12px; margin-top:0; }
+.rf-opciones .btn { flex:1 1 220px; min-height:48px; display:inline-flex; align-items:center; justify-content:center; }
+.rf-ayuda { color:#fffb; text-align:center; line-height:1.35; }
+.rf-pend { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.rf-pend[hidden] { display:none; }
+.rf-pend-t { color:var(--dorado); font-weight:700; }
+.rf-pend-chip { display:inline-flex; align-items:center; gap:6px; padding:6px 14px; min-height:36px; border-radius:999px; border:2px solid #f4c43088; background:#f4c43022; }
+.rf-pend-chip.actual { background:var(--dorado); border-color:var(--dorado); color:#1a1a1a; font-weight:700; }
+.rf-host tr.actual td { background:#f4c43033; }
 /* Tabla de la ronda final del anfitrión en celular: la pregunta ya se ve arriba, aquí solo número y respuestas */
 @media (max-width:640px) { .rf-host th:nth-child(2), .rf-host td:nth-child(2) { display:none; } .rf-host th, .rf-host td { padding:8px 6px; } }
 

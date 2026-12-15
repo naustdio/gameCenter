@@ -220,11 +220,20 @@
 <section id="rfinal" class="pantalla">
   <h2>Ronda final</h2>
   <p id="rf-estado" style="text-align:center"></p>
-  <div id="rf-fam" class="botones" hidden><label>Familia que juega <select id="rf-familia"></select></label></div>
+  <div id="rf-fam" class="botones" hidden>
+    <label>Familia que juega <select id="rf-familia"></select></label>
+    <label id="rf-j1-lbl" hidden>Jugador 1 <select id="rf-j1"></select></label>
+    <label id="rf-j2-lbl" hidden>Jugador 2 <select id="rf-j2"></select></label>
+  </div>
   <div id="rf-turno" class="panel ancho" hidden>
     <h3 id="rf-pregunta"></h3>
+    <div id="rf-pend" class="rf-pend" hidden></div>
     <div id="rf-resp" class="lista"></div>
-    <div class="botones"><button class="btn" id="rf-nosabe">No sabe / pasar</button></div>
+    <div class="botones rf-opciones">
+      <button class="btn" id="rf-pasar" type="button">Pasar (volver después)</button>
+      <button class="btn" id="rf-nosabe" type="button">No sabe (0 puntos)</button>
+    </div>
+    <small id="rf-ayuda" class="rf-ayuda">Pasar deja la pregunta pendiente: si sobra tiempo se regresa a ella. No sabe la cierra con 0 puntos.</small>
   </div>
   <div id="rf-reloj" class="rf-reloj en-linea" hidden></div>
   <div id="rf-tabla" class="panel ancho"></div>

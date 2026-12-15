@@ -722,10 +722,30 @@ $('#btn-rf').onclick = async () => {
   $('#rf-familia').value = String(g.final.familia);
   ir('rfinal'); renderFinal();
 };
-$('#rf-familia').onchange = e => { if (g.final?.fase === 'listo') { g.final.familia = +e.target.value; renderFinal(); } };
+$('#rf-familia').onchange = e => { if (G.elegirFamiliaFinal(g, +e.target.value)) renderFinal(); };
+// Selectores de los dos jugadores (solo si la familia tiene al menos 2 integrantes): una elección repetida se intercambia.
+function posJugadorFinal(f, p) { return G.ordenMiembros(g.familias[f.familia]).findIndex(m => m.nombre === f.jugadores?.[p]); }
+function elegirJugadorRF(p, pos) {
+  const f = g.final, otro = posJugadorFinal(f, 1 - p), antes = posJugadorFinal(f, p);
+  const nuevo = p === 0 ? [pos, pos === otro ? antes : otro] : [pos === otro ? antes : otro, pos];
+  if (G.elegirJugadoresFinal(g, nuevo)) renderFinal();
+}
+$('#rf-j1').onchange = e => elegirJugadorRF(0, +e.target.value);
+$('#rf-j2').onchange = e => elegirJugadorRF(1, +e.target.value);
+function pintarSelectoresRF(f) {
+  const orden = G.ordenMiembros(g.familias[f.familia]), hay = f.fase === 'listo' && orden.length >= 2;
+  for (const p of [0, 1]) {
+    $(`#rf-j${p + 1}-lbl`).hidden = !hay;
+    if (!hay) continue;
+    const sel = $(`#rf-j${p + 1}`);
+    sel.replaceChildren(...orden.map((m, i) => new Option(m.nombre, i)));
+    sel.value = String(posJugadorFinal(f, p));
+  }
+}
 
 function turnoFinal() {      // arranca el reloj del jugador que acaba de empezar
   const f = g.final;
+  if (timerFinal) { clearInterval(timerFinal); timerFinal = null; }
   segFinal = f.jugador === 0 ? f.segJ1 : f.segJ2;
   sfx('timer'); enviar({ t: 'reloj', seg: segFinal }); pintarRelojFinal();
   timerFinal = setInterval(() => {
@@ -737,58 +757,76 @@ function pintarRelojFinal() { const r = $('#rf-reloj'); r.hidden = !timerFinal; 
 
 function responderRF(indice) {
   const r = G.responderFinal(g, indice);
-  if (r === 'repetida') { sfx('incorrecto'); renderFinal('Esa respuesta ya la dijo el jugador 1: pide otra.'); return; }
+  if (r === 'repetida') { sfx('incorrecto'); renderFinal(`Esa respuesta ya la dijo ${nombreRF(g.final, 0, 'el jugador 1')}: pide otra.`); return; }
   if (!r) return;
   sfx(indice === null ? 'incorrecto' : 'correcto');
   if (r === 'fin') detenerFinal();
   renderFinal();
 }
 $('#rf-nosabe').onclick = () => responderRF(null);
+$('#rf-pasar').onclick = () => { if (G.pasarFinal(g)) { sfx('inicio'); renderFinal(); } };
+
+// Nombre elegido del jugador (o el genérico si la familia no tiene integrantes registrados).
+const nombreRF = (f, p, generico = `jugador ${p + 1}`) => f.jugadores?.[p] || generico;
+const mayus = t => t.charAt(0).toUpperCase() + t.slice(1);
 
 function renderFinal(aviso = '') {
   const f = g.final;
-  if (!f) { ir('final'); emitir(); return; }
+  if (!f) { if (timerFinal) detenerFinal(); ir('final'); emitir(); return; }
   const fam = g.familias[f.familia];
-  const jug = f.jugador === 0 ? 1 : 2;
+  const activo = f.fase === 'j1' || f.fase === 'j2';
+  // con nombres: "Ana (jugador 1)"; sin integrantes: "el jugador 1"
+  const quien = p => (f.jugadores?.[p] ? `${f.jugadores[p]} (jugador ${p + 1})` : `el jugador ${p + 1}`);
+  const el = p => (f.jugadores?.[p] ?? `el jugador ${p + 1}`);
   const estado = {
-    listo: `${fam.nombre} juega la ronda final. Jugador 1: ${f.segJ1} s · Jugador 2: ${f.segJ2} s · meta ${f.meta} puntos.`,
-    j1: `Jugador 1 de ${fam.nombre}: lee cada pregunta y toca lo que responda.`,
-    entre: 'El jugador 1 terminó. El jugador 2 no debe haber escuchado las respuestas.',
-    j2: `Jugador 2 de ${fam.nombre}: no puede repetir las respuestas del jugador 1.`,
-    cierre: 'El jugador 2 terminó. ¿Listos para revelar el resultado?',
+    listo: `${fam.nombre} juega la ronda final. ${nombreRF(f, 0, 'Jugador 1')}: ${f.segJ1} s · ${nombreRF(f, 1, 'Jugador 2')}: ${f.segJ2} s · meta ${f.meta} puntos.`,
+    j1: `${mayus(quien(0))} de ${fam.nombre}: lee cada pregunta y toca lo que responda.`,
+    entre: `${mayus(el(0))} terminó. ${mayus(el(1))} no debe haber escuchado las respuestas.`,
+    j2: `${mayus(quien(1))} de ${fam.nombre}: no puede repetir las respuestas de ${el(0)}.`,
+    cierre: `${mayus(el(1))} terminó. ¿Listos para revelar el resultado?`,
     resultado: '',
   }[f.fase];
   if (aviso) conIcono($('#rf-estado'), 'x', aviso); else $('#rf-estado').textContent = estado;
   $('#rf-fam').hidden = f.fase !== 'listo';
-  const activo = f.fase === 'j1' || f.fase === 'j2';
+  if (f.fase === 'listo') pintarSelectoresRF(f);
   $('#rf-turno').hidden = !activo;
+  const pend = G.pendientesFinal(f);
+  $('#rf-pend').hidden = !pend.length;
   if (activo) {
     const q = f.preguntas[f.idx];
-    $('#rf-pregunta').textContent = `Pregunta ${f.idx + 1} de ${f.preguntas.length}: ${q.titulo}`;
+    $('#rf-pregunta').textContent = `Pregunta ${f.idx + 1} de ${f.preguntas.length}${pend.includes(f.idx) ? ' (la pasaste antes)' : ''}: ${q.titulo}`;
     const previa = f.jugador === 1 ? f.resp[0][f.idx]?.indice : null;
     $('#rf-resp').replaceChildren(...q.respuestas.map((r, i) => {
       const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', onclick: () => responderRF(i) });
-      b.textContent = `${r.texto} · ${r.puntos}` + (i === previa ? ' (ya la dijo el jugador 1)' : '');
+      b.textContent = `${r.texto} · ${r.puntos}` + (i === previa ? ` (ya la dijo ${el(0)})` : '');
       return b;
     }));
+    // Pendientes: las preguntas que se pasaron y siguen sin respuesta (la actual se resalta)
+    const caja = $('#rf-pend');
+    caja.replaceChildren(...(pend.length ? [Object.assign(document.createElement('span'), { className: 'rf-pend-t', textContent: 'Pendientes:' })] : []),
+      ...pend.map(i => { const c = document.createElement('span'); c.className = 'rf-pend-chip' + (i === f.idx ? ' actual' : ''); c.append(icono('arrow-counter-clockwise'), ` Pregunta ${i + 1}`); return c; }));
+    const sinOtra = f.resp[f.jugador].filter(r => !r).length < 2;   // solo falta esta: no hay a dónde pasar
+    $('#rf-pasar').disabled = sinOtra;
+    $('#rf-pasar').title = sinOtra ? 'Es la única pregunta que falta' : '';
   }
   // tabla del anfitrión: ve todo
   const t = G.totalesFinal(f);
   const tabla = document.createElement('table'); tabla.className = 'rf-host';
-  tabla.innerHTML = '<thead><tr><th>#</th><th>Pregunta</th><th>Jugador 1</th><th>Jugador 2</th></tr></thead><tbody></tbody><tfoot></tfoot>';
+  tabla.innerHTML = '<thead><tr><th>#</th><th>Pregunta</th><th></th><th></th></tr></thead><tbody></tbody><tfoot></tfoot>';
+  tabla.tHead.rows[0].cells[2].textContent = nombreRF(f, 0, 'Jugador 1'); tabla.tHead.rows[0].cells[3].textContent = nombreRF(f, 1, 'Jugador 2');
   f.preguntas.forEach((q, i) => {
     const tr = document.createElement('tr'); if (activo && i === f.idx) tr.className = 'actual';
-    const cel = r => (r ? `${r.texto} · ${r.puntos}` : '');
-    [String(i + 1), q.titulo, cel(f.resp[0][i]), cel(f.resp[1][i])].forEach(txt => tr.append(Object.assign(document.createElement('td'), { textContent: txt })));
+    const cel = (r, p) => (r ? `${r.texto} · ${r.puntos}` : activo && p === f.jugador && pend.includes(i) ? 'Pasada' : '');
+    [String(i + 1), q.titulo, cel(f.resp[0][i], 0), cel(f.resp[1][i], 1)].forEach(txt => tr.append(Object.assign(document.createElement('td'), { textContent: txt })));
     tabla.tBodies[0].append(tr);
   });
   tabla.tFoot.innerHTML = `<tr><td></td><td>Total (meta ${f.meta})</td><td>${t.jugador[0]}</td><td>${t.jugador[1]} · suma ${t.total}</td></tr>`;
   $('#rf-tabla').replaceChildren(tabla);
   const btn = (txt, clase, fn) => Object.assign(document.createElement('button'), { type: 'button', className: 'btn ' + clase, textContent: txt, onclick: fn });
   const acc = [];
-  if (f.fase === 'listo') acc.push(btn(`Empezar jugador 1 (${f.segJ1} s)`, 'grande', () => { sfx('inicio'); G.empezarTurnoFinal(g); renderFinal(); turnoFinal(); }), btn('Cancelar ronda final', '', () => { G.saltarFinal(g); renderFinal(); }));
+  if (f.fase === 'listo') acc.push(btn(`Empezar jugador 1${f.jugadores?.[0] ? ': ' + f.jugadores[0] : ''} (${f.segJ1} s)`, 'grande', () => { sfx('inicio'); G.empezarTurnoFinal(g); renderFinal(); turnoFinal(); }), btn('Cancelar ronda final', '', () => { G.saltarFinal(g); renderFinal(); }));
   if (activo) acc.push(btn('Terminar turno ahora', 'rojo', () => { detenerFinal(); G.terminarTurnoFinal(g); renderFinal(); }));
-  if (f.fase === 'entre') acc.push(btn(`Empezar jugador 2 (${f.segJ2} s)`, 'grande', () => { sfx('inicio'); G.empezarTurnoFinal(g); renderFinal(); turnoFinal(); }));
+  if (f.fase === 'entre') acc.push(btn(`Empezar jugador 2${f.jugadores?.[1] ? ': ' + f.jugadores[1] : ''} (${f.segJ2} s)`, 'grande', () => { sfx('inicio'); G.empezarTurnoFinal(g); renderFinal(); turnoFinal(); }));
   if (f.fase === 'cierre') acc.push(btn('Revelar resultado', 'grande', () => {
     G.revelarFinal(g); const ok = G.totalesFinal(g.final).gano;
     sfx(ok ? 'ganador' : 'incorrecto'); if (ok) { confetti($('#confetti')); enviar({ t: 'confetti' }); }

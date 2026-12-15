@@ -1,5 +1,5 @@
 import { crearCanalLocal, crearCanalRealtime, esSalaEnLinea, limpiarSala } from './channel.js';
-import { crearDb, conIcono } from '../../../shared/gc.js';
+import { crearDb, conIcono, icono } from '../../../shared/gc.js';
 import { pintarMarcador, pintarTablero, pintarStrikes, aplicarApariencia, pintarPasos, pintarRoster, etiquetaJugador } from './render.js';
 import { pasoActual, queSigue, parActual, quienResponde } from './engine.js';
 import { configurarAudio, sonar, detener, prepararAudio } from './audio.js';
@@ -148,23 +148,28 @@ function relojPintar(seg) {
 // Ronda final en la TV: columna del jugador que juega; las dos se revelan al final.
 function pintarRondaFinal(f) {
   $('#rfp-familia').textContent = f.familia;
-  $('#rfp-jugador').textContent = f.fase === 'listo' ? 'preparándose' : (f.fase === 'resultado' || f.fase === 'cierre') ? 'resultado' : `jugador ${f.jugador + 1}`;
+  const nom = p => f.nombres?.[p] || `jugador ${p + 1}`, Nom = p => f.nombres?.[p] || `Jugador ${p + 1}`, de = p => (f.nombres?.[p] ? `de ${f.nombres[p]}` : `del jugador ${p + 1}`), hayNombres = !!(f.nombres?.[0] || f.nombres?.[1]);
+  $('#rfp-jugador').textContent = f.fase === 'listo' ? (hayNombres ? `${nom(0)} y ${nom(1)}` : 'preparándose') : (f.fase === 'resultado' || f.fase === 'cierre') ? 'resultado' : nom(f.jugador);
   $('#rfp-meta').textContent = f.meta;
   const activa = f.fase === 'j1' ? 0 : f.fase === 'j2' ? 1 : null;
   const tabla = $('#rfp-tabla');
   if (tabla.children.length !== f.titulos.length) {
     tabla.replaceChildren(...f.titulos.map(() => {
       const fila = document.createElement('div'); fila.className = 'rf-fila';
-      fila.innerHTML = '<div class="rf-q"></div><div class="rf-c"></div><div class="rf-c"></div>';
+      fila.innerHTML = '<div class="rf-q"><span class="rf-txt"></span><span class="rf-pasada" title="Pasada: se vuelve a ella" hidden><span class="rf-pasada-t">Pasada</span></span></div><div class="rf-c"></div><div class="rf-c"></div>';
+      fila.querySelector('.rf-pasada').prepend(icono('arrow-counter-clockwise'));
       return fila;
     }));
   }
-  const cab = f.fase === 'resultado' ? ['Jugador 1', 'Jugador 2'] : [activa === 0 ? 'Jugador 1' : '', activa === 1 ? 'Jugador 2' : ''];
+  const cab = f.fase === 'resultado' ? [Nom(0), Nom(1)] : [activa === 0 ? Nom(0) : '', activa === 1 ? Nom(1) : ''];
   tabla.dataset.cab = cab.join('|');
   f.titulos.forEach((t, i) => {
     const fila = tabla.children[i];
+    const pasada = activa !== null && f.pendientes?.includes(i);
     fila.classList.toggle('actual', activa !== null && i === f.idx);
-    fila.children[0].textContent = `${i + 1}. ${t}`;
+    fila.classList.toggle('pasada', !!pasada);
+    fila.querySelector('.rf-txt').textContent = `${i + 1}. ${t}`;
+    fila.querySelector('.rf-pasada').hidden = !pasada;
     [0, 1].forEach(p => {
       const c = fila.children[p + 1], r = f.columnas[p][i];
       c.textContent = r ? `${r.texto} · ${r.puntos}` : '';
@@ -173,10 +178,10 @@ function pintarRondaFinal(f) {
     });
   });
   $('#rfp-totales').textContent = f.fase === 'resultado'
-    ? `Jugador 1: ${f.jugadores[0]} · Jugador 2: ${f.jugadores[1]} · TOTAL ${f.total}`
-    : f.parcial !== null ? `Puntos del jugador ${f.jugador + 1}: ${f.parcial}` : '';
+    ? `${Nom(0)}: ${f.jugadores[0]} · ${Nom(1)}: ${f.jugadores[1]} · TOTAL ${f.total}`
+    : f.parcial !== null ? `Puntos ${de(f.jugador)}: ${f.parcial}${f.pendientes?.length ? ` · ${f.pendientes.length} ${f.pendientes.length === 1 ? 'pendiente' : 'pendientes'}` : ''}` : '';
   $('#rfp-msg').textContent = ({
-    listo: '¡Preparados! Ronda final.', entre: 'El jugador 2 sale al escenario…', cierre: '¡Vamos a ver cuánto sumaron!',
+    listo: '¡Preparados! Ronda final.', entre: `${f.nombres?.[1] ? f.nombres[1] : 'El jugador 2'} sale al escenario…`, cierre: '¡Vamos a ver cuánto sumaron!',
     resultado: f.gano ? `¡PREMIO MAYOR!${f.premio ? ' ' + f.premio : ''}` : `Se quedaron en ${f.total}: faltaron ${f.meta - f.total}`,
   })[f.fase] ?? '';
   if (f.fase === 'resultado' && f.gano) conIcono($('#rfp-msg'), 'trophy', $('#rfp-msg').textContent);

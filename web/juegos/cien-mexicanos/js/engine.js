@@ -374,13 +374,37 @@ export function resumenRonda(g) {
 // el jugador 1 con `segJ1` segundos, el jugador 2 con `segJ2` y sin poder repetir las respuestas del 1.
 // Fases: listo → j1 → entre → j2 → cierre → resultado. El anfitrión captura cada respuesta tocándola.
 // ---------------------------------------------------------------------------------------------
+// Jugadores de la ronda final: por defecto los dos primeros del orden de la familia (capitán primero); null = sin nombre.
+const jugadoresPorDefecto = fam => { const o = ordenMiembros(fam); return [o[0]?.nombre ?? null, o[1]?.nombre ?? null]; };
+export const nombreJugadorFinal = (f, p) => f?.jugadores?.[p] || `jugador ${p + 1}`;
+
 export function iniciarFinal(g, preguntas, { familia = 0, segJ1 = 20, segJ2 = 25, meta = 200, premio = '' } = {}) {
   g.final = {
     fase: 'listo', familia, preguntas, segJ1, segJ2, meta, premio,
-    jugador: 0, idx: 0,
+    jugador: 0, idx: 0, jugadores: jugadoresPorDefecto(g.familias[familia]),
     resp: [preguntas.map(() => null), preguntas.map(() => null)],     // por jugador y pregunta: { indice, texto, puntos }
+    pasadas: [preguntas.map(() => false), preguntas.map(() => false)], // por jugador: preguntas que pasó para volver después
   };
   return g;
+}
+
+// Solo en la pantalla "listo": cambiar la familia reinicia a sus dos primeros integrantes.
+export function elegirFamiliaFinal(g, i) {
+  const f = g.final;
+  if (!f || f.fase !== 'listo' || !Number.isInteger(i) || i < 0 || i >= g.familias.length) return false;
+  f.familia = i; f.jugadores = jugadoresPorDefecto(g.familias[i]);
+  return true;
+}
+
+// `pos` = [a, b]: posiciones en el orden de integrantes (capitán primero); dos distintas y existentes.
+export function elegirJugadoresFinal(g, pos) {
+  const f = g.final;
+  if (!f || f.fase !== 'listo' || !Array.isArray(pos) || pos.length !== 2) return false;
+  const orden = ordenMiembros(g.familias[f.familia]);
+  const [a, b] = pos;
+  if (![a, b].every(n => Number.isInteger(n) && n >= 0 && n < orden.length) || a === b) return false;
+  f.jugadores = [orden[a].nombre, orden[b].nombre];
+  return true;
 }
 
 export function empezarTurnoFinal(g) {
@@ -395,9 +419,22 @@ export function empezarTurnoFinal(g) {
 const turnoActivo = f => f && (f.fase === 'j1' || f.fase === 'j2');
 function cerrarTurno(f) { f.fase = f.jugador === 0 ? 'entre' : 'cierre'; }
 
-// `indice` = posición de la respuesta tocada en la pregunta actual; null = "no sabe"/pasar (0 puntos).
-// Devuelve 'ok' (pasa a la siguiente), 'fin' (era la última: termina el turno), 'repetida' (el jugador 2
-// repitió una respuesta del 1: no cuenta y debe dar otra) o false (acción no válida).
+// Siguiente pregunta sin respuesta después de la actual; tras la última se regresa a la primera pendiente (-1 si ya no hay).
+function siguienteSinResponder(f) {
+  const n = f.preguntas.length, fila = f.resp[f.jugador];
+  for (let k = 1; k <= n; k++) { const i = (f.idx + k) % n; if (!fila[i]) return i; }
+  return -1;
+}
+function avanzar(f) {
+  const i = siguienteSinResponder(f);
+  if (i < 0) { cerrarTurno(f); return 'fin'; }
+  f.idx = i;
+  return 'ok';
+}
+
+// `indice` = posición de la respuesta tocada en la pregunta actual; null = "no sabe" (0 puntos, definitivo).
+// Devuelve 'ok' (pasa a la siguiente sin responder o vuelve a una pasada), 'fin' (ya no queda ninguna: termina el turno),
+// 'repetida' (el jugador 2 repitió una respuesta del 1: no cuenta y debe dar otra) o false (acción no válida).
 export function responderFinal(g, indice) {
   const f = g.final;
   if (!turnoActivo(f)) return false;
@@ -409,16 +446,29 @@ export function responderFinal(g, indice) {
     r = { indice, texto: q.respuestas[indice].texto, puntos: q.respuestas[indice].puntos };
   }
   f.resp[f.jugador][f.idx] = r;
-  f.idx++;
-  if (f.idx >= f.preguntas.length) { cerrarTurno(f); return 'fin'; }
+  f.pasadas[f.jugador][f.idx] = false;
+  return avanzar(f);
+}
+
+// "Pasar (volver después)": la pregunta queda pendiente y se sigue con la siguiente sin responder; sin otra a la que ir no hace nada.
+export function pasarFinal(g) {
+  const f = g.final;
+  if (!turnoActivo(f)) return false;
+  const i = siguienteSinResponder(f);
+  if (i < 0 || i === f.idx) return false;
+  f.pasadas[f.jugador][f.idx] = true;
+  f.idx = i;
   return 'ok';
 }
 
-// Se acabó el tiempo: lo que falte cuenta 0.
+// Preguntas pasadas del jugador en turno que siguen sin respuesta.
+export const pendientesFinal = f => (turnoActivo(f) ? f.preguntas.map((_, i) => i).filter(i => f.pasadas[f.jugador][i] && !f.resp[f.jugador][i]) : []);
+
+// Se acabó el tiempo: lo que falte (incluidas las pasadas) cuenta 0.
 export function terminarTurnoFinal(g) {
   const f = g.final;
   if (!turnoActivo(f)) return false;
-  for (let i = f.idx; i < f.preguntas.length; i++) f.resp[f.jugador][i] ??= { indice: null, texto: '—', puntos: 0 };
+  for (let i = 0; i < f.preguntas.length; i++) { f.resp[f.jugador][i] ??= { indice: null, texto: '—', puntos: 0 }; f.pasadas[f.jugador][i] = false; }
   cerrarTurno(f);
   return true;
 }
@@ -468,10 +518,12 @@ export function queSigue(g, extra = {}) {
   if (extra?.registro) return 'Registren a los integrantes de cada familia y empiecen la partida';
   const f = g.final;
   if (f) {
-    const quien = f.jugador === 0 ? 'jugador 1' : 'jugador 2';
+    const nombres = f.jugadores ?? f.nombres;     // el público recibe `nombres` en su instantánea
+    const quien = nombres?.[f.jugador] || `jugador ${f.jugador + 1}`;
+    const sujeto = p => nombres?.[p] || `el jugador ${p + 1}`, prepara = p => (nombres?.[p] ? `a ${nombres[p]}` : `al jugador ${p + 1}`);
     return {
-      listo: 'Ronda final: prepara al jugador 1', j1: `Responde el jugador 1${reloj}`, entre: 'Prepara al jugador 2',
-      j2: `Responde el jugador 2${reloj}`, cierre: 'Revela el resultado de la ronda final', resultado: 'Ronda final terminada',
+      listo: `Ronda final: prepara ${prepara(0)}`, j1: `Responde ${sujeto(0)}${reloj}`, entre: `Prepara ${prepara(1)}`,
+      j2: `Responde ${sujeto(1)}${reloj}`, cierre: 'Revela el resultado de la ronda final', resultado: 'Ronda final terminada',
     }[f.fase] ?? `Ronda final: ${quien}`;
   }
   if (extra?.fin) return 'La partida terminó: celebren al ganador';

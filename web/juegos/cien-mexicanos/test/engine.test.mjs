@@ -594,3 +594,102 @@ test('E3 config: modoGuiado por defecto true, se sanea y conserva entreRondas/en
   assert.deepEqual([c.entreRondas, c.entreSeg], ['manual', 9]);
   assert.deepEqual(normalizar(JSON.parse(JSON.stringify(c))), c);
 });
+
+// ---------- E4: ronda final "pasar y volver" y jugadores elegidos ----------
+import { pasarFinal, elegirJugadoresFinal, elegirFamiliaFinal, nombreJugadorFinal } from '../js/engine.js';
+
+const finalConFam = (miembros = ['Ana', 'Beto', 'Chuy'], meta = 200) => {
+  const g = nuevaPartida({ familias: [{ nombre: 'A', miembros: miembros.map(n => ({ nombre: n })), capitan: 0 }, 'B'] });
+  return iniciarFinal(g, [1, 2, 3, 4, 5].map(i => mkq('q' + i)), { familia: 0, meta });
+};
+const pendientesDe = f => f.preguntas.map((_, i) => i).filter(i => f.pasadas[f.jugador][i] && !f.resp[f.jugador][i]);
+
+test('E4 pasar: la pregunta queda pendiente (sin respuesta) y el turno sigue con la siguiente', () => {
+  const g = nuevaFinal(); empezarTurnoFinal(g);
+  assert.equal(pasarFinal(g), 'ok'); assert.equal(g.final.idx, 1); assert.equal(g.final.resp[0][0], null);
+  assert.deepEqual(pendientesDe(g.final), [0]); assert.equal(g.final.fase, 'j1');
+});
+test('E4 pasar y volver: contesta 2..5 y regresa a la 1; al contestarla el turno termina solo', () => {
+  const g = nuevaFinal(); empezarTurnoFinal(g); pasarFinal(g);
+  assert.deepEqual([0, 1, 2].map(i => responderFinal(g, i)), ['ok', 'ok', 'ok']);   // q2, q3, q4
+  assert.equal(responderFinal(g, 3), 'ok'); assert.equal(g.final.idx, 0, 'tras la última se vuelve a la primera pendiente');
+  assert.equal(g.final.fase, 'j1');
+  assert.equal(responderFinal(g, 0), 'fin'); assert.equal(g.final.fase, 'entre');
+  assert.deepEqual(g.final.resp[0].map(r => r.puntos), [50, 50, 45, 40, 35]);
+  assert.equal(totalesFinal(g.final).jugador[0], 220);
+});
+test('E4 varias pasadas mantienen el orden y vuelven en orden', () => {
+  const g = nuevaFinal(); empezarTurnoFinal(g);
+  pasarFinal(g); responderFinal(g, 0); pasarFinal(g);               // pasa q1 y q3; contesta q2
+  assert.equal(g.final.idx, 3); responderFinal(g, 0); responderFinal(g, 0);   // q4 y q5
+  assert.equal(g.final.idx, 0, 'primero la q1'); assert.deepEqual(pendientesDe(g.final), [0, 2]);
+  responderFinal(g, 1); assert.equal(g.final.idx, 2, 'luego la q3'); assert.equal(responderFinal(g, 1), 'fin');
+});
+test('E4 pasar la última pregunta y volver a la primera pendiente', () => {
+  const g = nuevaFinal(); empezarTurnoFinal(g);
+  pasarFinal(g); [0, 0, 0].forEach(i => responderFinal(g, i)); assert.equal(g.final.idx, 4);   // pendiente: q1; ahora en q5
+  assert.equal(pasarFinal(g), 'ok'); assert.equal(g.final.idx, 0); assert.deepEqual(pendientesDe(g.final), [0, 4]);
+  responderFinal(g, 0); assert.equal(g.final.idx, 4); assert.equal(responderFinal(g, 0), 'fin');
+});
+test('E4 pasar sin otra pregunta a la que ir no hace nada; fuera de turno tampoco', () => {
+  const g = nuevaFinal(); assert.ok(!pasarFinal(g), 'antes de empezar');
+  empezarTurnoFinal(g); [0, 0, 0, 0].forEach(i => responderFinal(g, i));
+  assert.equal(g.final.idx, 4); assert.ok(!pasarFinal(g), 'es la única pregunta que falta'); assert.equal(g.final.idx, 4);
+  responderFinal(g, 0); assert.ok(!pasarFinal(g));
+});
+test('E4 "no sabe" sigue siendo definitivo (0 puntos) y no queda pendiente', () => {
+  const g = nuevaFinal(); empezarTurnoFinal(g);
+  assert.equal(responderFinal(g, null), 'ok'); assert.equal(g.final.resp[0][0].puntos, 0);
+  [0, 0, 0].forEach(i => responderFinal(g, i)); assert.equal(responderFinal(g, 0), 'fin', 'no vuelve a la q1');
+});
+test('E4 tiempo agotado con pendientes: lo pendiente y lo que falta valen 0', () => {
+  const g = nuevaFinal(); empezarTurnoFinal(g);
+  pasarFinal(g); responderFinal(g, 0); pasarFinal(g);                  // pendientes q1 y q3; contestó q2
+  assert.ok(terminarTurnoFinal(g)); assert.equal(g.final.fase, 'entre');
+  assert.deepEqual(g.final.resp[0].map(r => r.puntos), [0, 50, 0, 0, 0]); assert.ok(g.final.resp[0].every(Boolean));
+});
+test('E4 jugador 2: la respuesta repetida no cuenta, ni al volver a una pregunta pasada', () => {
+  const g = nuevaFinal(); empezarTurnoFinal(g);
+  [0, 1, 2, 3, 4].forEach(i => responderFinal(g, i)); empezarTurnoFinal(g);
+  pasarFinal(g);                                                       // q1 pendiente (el 1 dijo la respuesta 0)
+  [4, 4, 4, 0].forEach(i => responderFinal(g, i));                     // q2..q5 (el 1 dijo 1,2,3,4: ninguna se repite)
+  assert.equal(g.final.idx, 0);
+  assert.equal(responderFinal(g, 0), 'repetida'); assert.equal(g.final.idx, 0); assert.equal(g.final.resp[1][0], null);
+  assert.equal(responderFinal(g, 2), 'fin'); assert.equal(g.final.resp[1][0].indice, 2);
+});
+test('E4 el turno 2 empieza limpio: sin pendientes del jugador 1', () => {
+  const g = nuevaFinal(); empezarTurnoFinal(g); pasarFinal(g); terminarTurnoFinal(g); empezarTurnoFinal(g);
+  assert.equal(g.final.idx, 0); assert.deepEqual(pendientesDe(g.final), []);
+});
+
+test('E4 jugadores: por defecto los dos primeros del orden (capitán primero)', () => {
+  const g = nuevaPartida({ familias: [{ nombre: 'A', miembros: ['Ana', 'Beto', 'Chuy'], capitan: 2 }, 'B'] });
+  iniciarFinal(g, [mkq('q')], { familia: 0 });
+  assert.deepEqual(g.final.jugadores, ['Chuy', 'Ana']);
+  assert.equal(nombreJugadorFinal(g.final, 0), 'Chuy');
+});
+test('E4 jugadores: elegir dos distintos del orden; valida posiciones y fase', () => {
+  const g = finalConFam();
+  assert.ok(elegirJugadoresFinal(g, [2, 1])); assert.deepEqual(g.final.jugadores, ['Chuy', 'Beto']);
+  for (const mal of [[1, 1], [0, 3], [-1, 0], [0.5, 1], ['a', 1], [0], null, undefined, 'xy']) assert.ok(!elegirJugadoresFinal(g, mal), JSON.stringify(mal));
+  assert.deepEqual(g.final.jugadores, ['Chuy', 'Beto'], 'una elección inválida no cambia nada');
+  empezarTurnoFinal(g); assert.ok(!elegirJugadoresFinal(g, [0, 1]), 'ya empezó');
+});
+test('E4 jugadores: cambiar de familia reinicia a los dos primeros de la nueva', () => {
+  const g = nuevaPartida({ familias: [{ nombre: 'A', miembros: ['Ana', 'Beto'] }, { nombre: 'B', miembros: ['Dani', 'Eva', 'Fer'], capitan: 1 }] });
+  iniciarFinal(g, [mkq('q')], { familia: 0 }); assert.ok(elegirFamiliaFinal(g, 1));
+  assert.equal(g.final.familia, 1); assert.deepEqual(g.final.jugadores, ['Eva', 'Dani']);
+  assert.ok(!elegirFamiliaFinal(g, 5)); empezarTurnoFinal(g); assert.ok(!elegirFamiliaFinal(g, 0));
+});
+test('E4 jugadores: sin integrantes se queda "jugador 1/2"; con uno solo, el 2 es genérico', () => {
+  const g = nuevaFinal(); assert.deepEqual(g.final.jugadores, [null, null]);
+  assert.equal(nombreJugadorFinal(g.final, 0), 'jugador 1'); assert.equal(nombreJugadorFinal(g.final, 1), 'jugador 2');
+  assert.ok(!elegirJugadoresFinal(g, [0, 1]), 'no hay a quién elegir');
+  const h = finalConFam(['Solo']); assert.deepEqual(h.final.jugadores, ['Solo', null]);
+  assert.equal(nombreJugadorFinal(h.final, 1), 'jugador 2'); assert.ok(!elegirJugadoresFinal(h, [0, 0]));
+});
+test('E4 queSigue de la ronda final usa los nombres elegidos', () => {
+  const g = finalConFam(); empezarTurnoFinal(g);
+  assert.match(queSigue(g, { seg: 12 }), /Ana.*12 s/); const h = nuevaFinal(); empezarTurnoFinal(h);
+  assert.match(queSigue(h, {}), /jugador 1/);
+});
