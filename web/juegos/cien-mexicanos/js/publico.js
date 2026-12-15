@@ -83,13 +83,20 @@ function pintarCara(c, familias, g) {
     eq[i].style.setProperty('--c', f.color);
     eq[i].classList.toggle('zumbo', c.buzz === i);
     eq[i].classList.toggle('gana', c.fase === 'decide' && c.ganador === i);
+    eq[i].classList.toggle('turno', quien?.equipo === i);
+    const tag = el.querySelectorAll('.cara-tag')[i], fallo = c.intentos.some(t => t.equipo === i && t.rango === null);
+    const texto = c.fase === 'decide' ? (c.ganador === i ? 'Gana el control' : '')
+      : c.fase === 'nulo' || c.fase === 'agotado' ? ''           // el aviso de abajo ya lo dice
+      : quien?.equipo === i ? 'Responde ahora'
+      : fallo ? 'No acertó' : '';
+    tag.textContent = texto; tag.classList.toggle('vacio', !texto); tag.classList.toggle('gana', c.fase === 'decide' && c.ganador === i);
   });
   const n = i => familias[i]?.nombre ?? '';
   const quienEs = quien ? etiquetaJugador(quien.jugador, quien.familia) : '';
   const nulo = !conIntegrantes || g.caraNulo === 'repetir' ? 'Nadie acertó. ¡Otra vez!' : 'Nadie acertó. Pasan los siguientes.';
   el.querySelector('.cara-msg').textContent = {
-    abierto: '', responde1: `Responde ${quienEs}`, responde2: `Ahora responde ${quienEs}`,
-    decide: `${n(c.ganador)} gana el control… ¿jugar o pasar?`, nulo,
+    abierto: '', responde1: '', responde2: '',
+    decide: `${n(c.ganador)} elige: ¿jugar o pasar?`, nulo,
     agotado: 'Ya pasaron todos: el anfitrión decide quién juega.',
   }[c.fase] ?? '';
 }
