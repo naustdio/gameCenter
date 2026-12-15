@@ -28,8 +28,21 @@
   </div>
 </main>
 
+<main id="registro" class="pantalla">
+  <h2 id="rfamilia">Registro</h2>
+  <form id="form-registro" class="panel ancho">
+    <label for="rnombre">Tu nombre
+      <input id="rnombre" name="nombre" maxlength="24" autocomplete="off" autocapitalize="words" required>
+    </label>
+    <p id="reg-msg" class="aviso" role="status" hidden></p>
+    <div class="botones"><button class="btn grande" id="reg-boton">Registrarme</button></div>
+  </form>
+  <a href="#" id="zsin" class="enlace-sin">Entrar sin nombre</a>
+</main>
+
 <main id="zumbador" class="pantalla">
   <h2 id="znombre">Zumbador</h2>
+  <p id="zquien" class="zquien" hidden></p>
   <button id="gran" class="zumbador-btn" disabled>…</button>
   <p id="zmsg" class="zmsg">Esperando al anfitrión…</p>
   <p id="zconexion" class="aviso"></p>

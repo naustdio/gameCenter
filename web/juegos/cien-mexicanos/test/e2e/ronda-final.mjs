@@ -25,6 +25,7 @@ await host.click('summary:has-text("Ronda final")');                       // la
 await host.fill('input[name=finalSegJ1]', '8'); await host.fill('input[name=finalSegJ2]', '6');
 await host.fill('input[name=finalMeta]', '100'); await host.fill('input[name=finalPremio]', 'Una pizza familiar');
 await host.selectOption('select[name=pantalla]', 'linea');
+await host.uncheck('input[name=registro]');   // la pantalla de registro tiene su propia prueba (registro-flujo.mjs)
 await host.click('#form-config button[type=submit]');
 await host.waitForSelector('#sala-codigo');
 const codigo = await txt(host, '#sala-codigo');

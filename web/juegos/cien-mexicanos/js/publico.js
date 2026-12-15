@@ -1,6 +1,7 @@
 import { crearCanalLocal, crearCanalRealtime, esSalaEnLinea, limpiarSala } from './channel.js';
 import { crearDb, conIcono } from '../../../shared/gc.js';
-import { pintarMarcador, pintarTablero, pintarStrikes, aplicarApariencia } from './render.js';
+import { pintarMarcador, pintarTablero, pintarStrikes, aplicarApariencia, pintarPasos, pintarRoster, etiquetaJugador } from './render.js';
+import { pasoActual, queSigue, parActual, quienResponde } from './engine.js';
 import { configurarAudio, sonar, detener, prepararAudio } from './audio.js';
 import { confetti } from './confetti.js';
 
@@ -9,8 +10,21 @@ const sala = limpiarSala(new URLSearchParams(location.search).get('sala'));
 $('#sala').textContent = sala;
 let canal = null;
 let ui = { donde: 'auto' }, hayAnfitrion = false;
+let estado = null, relojSeg = null;     // último estado recibido y segundos del reloj en curso (para la línea "qué sigue")
 
-function ir(id) { document.querySelectorAll('.pantalla').forEach(p => p.classList.toggle('activa', p.id === id)); }
+function ir(id) {
+  document.querySelectorAll('.pantalla').forEach(p => p.classList.toggle('activa', p.id === id));
+  $('#barra').hidden = !estado || id === 'codigo';
+}
+
+// El estado público no trae la pregunta completa: se arma un `g` mínimo para pasoActual / queSigue / parActual (sin respuestas ocultas).
+const motor = g => ({ ...g, pregunta: g.ronda ? { titulo: g.titulo } : null });
+function pintarBarra() {
+  if (!estado) return;
+  const { g, ui: u, fin } = estado, gp = motor(g), registro = !!u?.registro;
+  pintarPasos($('#pasos'), pasoActual(gp, { registro, fin }));
+  $('#que-sigue').textContent = queSigue(gp, { seg: relojSeg ?? undefined, registro, fin });
+}
 
 // Los navegadores bloquean el audio hasta que el usuario interactúa con la página.
 $('#activar').onclick = () => { prepararAudio(); sonar('inicio'); detener('inicio'); $('#activar').remove(); };
@@ -57,24 +71,31 @@ function mostrarAviso({ tipo, n = 1, seg = 2.5, tiempo = false }) {
   avisoT = setTimeout(() => { a.classList.add('sale'); avisoT = setTimeout(() => { a.hidden = true; }, 400); }, seg * 1000);
 }
 
-function pintarCara(c, familias) {
+function pintarCara(c, familias, g) {
   const el = $('#cara-pub');
   el.hidden = !c;
   if (!c) return;
-  const eq = el.querySelectorAll('.cara-eq');
+  const eq = el.querySelectorAll('.cara-eq'), par = parActual(motor(g)), quien = quienResponde(motor(g));
+  const conIntegrantes = par.some(p => p.jugador);
   familias.slice(0, 2).forEach((f, i) => {
-    eq[i].textContent = f.nombre; eq[i].style.setProperty('--c', f.color);
+    eq[i].querySelector('.cj').textContent = par[i].jugador ?? f.nombre;           // con integrantes: "Ana" y debajo de su nombre la familia
+    eq[i].querySelector('.cf').textContent = par[i].jugador ? f.nombre : '';
+    eq[i].style.setProperty('--c', f.color);
     eq[i].classList.toggle('zumbo', c.buzz === i);
     eq[i].classList.toggle('gana', c.fase === 'decide' && c.ganador === i);
   });
   const n = i => familias[i]?.nombre ?? '';
+  const quienEs = quien ? etiquetaJugador(quien.jugador, quien.familia) : '';
+  const nulo = !conIntegrantes || g.caraNulo === 'repetir' ? 'Nadie acertó. ¡Otra vez!' : 'Nadie acertó. Pasan los siguientes.';
   el.querySelector('.cara-msg').textContent = {
-    abierto: '¡Zumbadores listos!', responde1: `Responde ${n(c.buzz)}`, responde2: `Ahora responde ${n(c.buzz === null ? null : 1 - c.buzz)}`,
-    decide: `${n(c.ganador)} gana el control… ¿jugar o pasar?`, nulo: 'Nadie acertó. ¡Otra vez!',
+    abierto: '¡Zumbadores listos!', responde1: `Responde ${quienEs}`, responde2: `Ahora responde ${quienEs}`,
+    decide: `${n(c.ganador)} gana el control… ¿jugar o pasar?`, nulo,
+    agotado: 'Ya pasaron todos: el anfitrión decide quién juega.',
   }[c.fase] ?? '';
 }
 
 function relojPintar(seg) {
+  relojSeg = seg ?? null; pintarBarra();
   for (const r of [$('#reloj'), $('#rfp-reloj')]) {
     r.hidden = seg == null;
     r.textContent = seg ?? '';
@@ -120,8 +141,19 @@ function pintarRondaFinal(f) {
   $('#rfp-msg').classList.toggle('gano', f.fase === 'resultado' && !!f.gano);
 }
 
+// Registro: la TV muestra las familias con sus integrantes (el capitán con estrella) mientras se registran y mientras espera.
+function pintarEspera(g, registro) {
+  const hay = g.familias.some(f => f.miembros?.length);
+  $('#roster').hidden = !(registro || hay);
+  if (!$('#roster').hidden) pintarRoster($('#roster'), g.familias);
+  $('#espera').classList.toggle('con-roster', !$('#roster').hidden);
+  $('#espera-txt').textContent = registro ? 'Registro de jugadores…' : 'Esperando al anfitrión…';
+}
+
 function pintar(g, nuevaUi, fin) {
   ui = nuevaUi;
+  estado = { g, ui: nuevaUi, fin: !!fin };
+  pintarBarra();
   aplicarApariencia(ui, true);
   configurarAudio({ volumen: ui.volumen, silencio: ui.silencio });
   if (g.final) { pintarRondaFinal(g.final); return ir('rondafinal'); }
@@ -134,10 +166,10 @@ function pintar(g, nuevaUi, fin) {
     resumen.replaceChildren(...g.familias.map(f => Object.assign(document.createElement('div'), { textContent: `${f.nombre}: ${f.puntos}` })));
     return ir('final');
   }
-  if (!g.ronda) return ir('espera');
+  if (!g.ronda) { pintarEspera(g, !!ui.registro); return ir('espera'); }
   ir('juego');
   pintarMarcador($('#familias'), g);
-  pintarCara(g.cara, g.familias);
+  pintarCara(g.cara, g.familias, g);
   $('#ronda').textContent = 'Ronda ' + g.ronda + (g.rondasMax ? ' de ' + g.rondasMax : '') + (g.objetivo ? ` · meta ${g.objetivo}` : '');
   $('#banco').textContent = g.banco;
   $('#mult').textContent = g.mult > 1 ? 'x' + g.mult : '';

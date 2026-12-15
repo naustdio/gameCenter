@@ -9,7 +9,7 @@ Objetivo: que 100 Mexicanos Dijeron lleve un flujo y ritmo guiado (barra de paso
 
 ## Tareas
 - [x] E1 Iconos (Phosphor regular 2.1.1, sprite web/shared/iconos.svg; e2e 28+21+25+17+22+20, auditoría 0 hallazgos): librería de iconos de trazo uniforme, copiada al proyecto (sin internet), reemplaza ✗ ✓ ⏱ 📺 📱 🏆 🔔 etc. en todas las pantallas.
-- [ ] E2 (lógica lista: 61 pruebas) Registro con nombres + barra de pasos + cara a cara guiado con relojes de 5 s.
+- [x] E2 (61 unitarias; e2e 28+21+25+17+22+49+20; auditoría 106 estados, 0 hallazgos) Registro con nombres + barra de pasos + cara a cara guiado con relojes de 5 s.
 - [ ] E3 Juego guiado: turnos por integrante, strikes por tiempo/error, robo, puntos y siguiente ronda (auto/manual).
 - [ ] E4 Ronda final con jugadores elegidos del registro.
 Ruta: E1 delegada a un escritor (muchos archivos). Pruebas: auditoria-diseno.mjs 0 hallazgos + suites e2e en verde.

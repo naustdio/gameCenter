@@ -16,9 +16,10 @@ let n = 0;
 function auditarEnPagina(movil) {
   const out = [], vw = innerWidth, vh = innerHeight;
   const id = e => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}${(e.textContent || '').trim() ? ` «${(e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24)}»` : ''}`;
-  const visible = e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 1 && r.height > 1 && c.visibility !== 'hidden' && c.display !== 'none' && +c.opacity > 0.05; };
+  const visible = e => { const d = e.closest('details'); if (d && !d.open && !(e.tagName === 'SUMMARY' && e.parentElement === d)) return false;   // lo que está dentro de un <details> cerrado no se ve
+    const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 1 && r.height > 1 && c.visibility !== 'hidden' && c.display !== 'none' && +c.opacity > 0.05; };
   if (document.documentElement.scrollWidth > vw + 1) out.push(`DESBORDE horizontal de página: ${document.documentElement.scrollWidth}px > ${vw}px`);
-  const sel = 'button, a.btn, input:not([type=checkbox]):not([type=radio]):not([hidden]), select, textarea, .tarjeta, .panel, h1, h2, h3, .familia, .banco, .cara-pub, .chip, .toast, .robo, .strikes, .centro, .zmsg, .aviso-pantalla, .reloj, .rf-reloj, #activar, .pregunta, .rf-cab, .rf-totales, .rf-msg, .juego-card, .zumbador-btn, summary, fieldset';
+  const sel = 'button, a.btn, input:not([type=checkbox]):not([type=radio]):not([hidden]), select, textarea, .tarjeta, .panel, h1, h2, h3, .familia, .banco, .cara-pub, .chip, .toast, .robo, .strikes, .centro, .zmsg, .aviso-pantalla, .reloj, .rf-reloj, #activar, .pregunta, .rf-cab, .rf-totales, .rf-msg, .juego-card, .zumbador-btn, summary, fieldset, .reg-fam, .roster-fam, .paso, .que-sigue, .zquien, .enlace-sin, .reg-fila';
   const els = [...document.querySelectorAll(sel)].filter(visible).filter(e => !e.closest('.tablero li') && !e.closest('#confetti') && !e.closest('.aviso-pantalla'));   // el aviso a pantalla completa se encima por diseño
   for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
     const a = els[i], b = els[j];
@@ -96,6 +97,7 @@ for (const vp of VPS) {
     await p.goto(`${SITIO}/admin/`); await p.waitForSelector('#acceso.activa'); await marcar(p, vp, 'admin-acceso');
     await p.goto(`${JUEGO}/zumbador.html`); await p.waitForSelector('#codigo.activa'); await marcar(p, vp, 'zumbador-codigo');
     await p.goto(`${JUEGO}/zumbador.html?sala=ABCD`); await p.waitForSelector('#familia.activa'); await marcar(p, vp, 'zumbador-familia');
+    await p.goto(`${JUEGO}/zumbador.html?sala=ABCD&equipo=1`); await p.waitForSelector('#registro.activa'); await marcar(p, { ...vp, movil: true }, 'zumbador-formulario-nombre', { completa: false });
     await p.goto(`${JUEGO}/publico.html`); await p.waitForSelector('#codigo.activa'); await marcar(p, vp, 'publica-codigo');
     await c.close();
   });
@@ -117,6 +119,7 @@ for (const vp of VPS) {
     host.on('dialog', d => d.accept());
     await host.goto(`${JUEGO}/`); await host.click('#menu [data-ir="config"]');
     await host.waitForFunction(() => document.querySelector('#n-banco').textContent.includes('·'));
+    await host.uncheck('input[name=registro]');   // este recorrido es la partida sin registro; el registro tiene el suyo más abajo
     await host.fill('input[name=rondas]', '1'); await host.fill('input[name=segundos]', '6');
     await host.click('summary:has-text("Ronda final")'); await host.fill('input[name=finalSegJ1]', '8'); await host.fill('input[name=finalSegJ2]', '6'); await host.fill('input[name=finalPremio]', 'Una pizza familiar');
     await host.selectOption('select[name=pantalla]', 'linea');
@@ -124,7 +127,7 @@ for (const vp of VPS) {
     const codigo = (await host.textContent('#sala-codigo')).trim();
     await marcar(host, vp, 'host-cara-a-cara-esperando-tv', { completa: false });
     await tv.goto(`${JUEGO}/publico.html?sala=${codigo}`); await tv.waitForSelector('#juego.activa', { timeout: 15000 });
-    await cel.goto(`${JUEGO}/zumbador.html?sala=${codigo}&equipo=1`); await cel.waitForSelector('#zumbador.activa');
+    await cel.goto(`${JUEGO}/zumbador.html?sala=${codigo}&equipo=1`); await cel.waitForSelector('#registro.activa'); await cel.click('#zsin'); await cel.waitForSelector('#zumbador.activa');
     await host.waitForFunction(() => document.querySelector('#cara-celulares [data-listo]')?.dataset.listo === '1', null, { timeout: 15000 });
     await marcar(host, vp, 'host-cara-a-cara-abierto', { completa: false }); await marcar(tv, { ...vp, movil: false }, 'tv-cara-a-cara-abierto'); await marcar(cel, { nombre: vp.nombre, movil: true }, 'celular-zumbador-abierto', { completa: false });
     await host.keyboard.press('l'); await host.waitForFunction(() => document.querySelector('#cara-estado').textContent.includes('Responde Familia 2'));
@@ -148,6 +151,46 @@ for (const vp of VPS) {
     await marcar(host, vp, 'host-ronda-final-repetida'); await marcar(tv, { ...vp, movil: false }, 'tv-ronda-final-jugador2');
     await host.click('#rf-acc button:has-text("Terminar turno")'); await host.click('#rf-acc button:has-text("Revelar")');
     await marcar(host, vp, 'host-ronda-final-resultado'); await marcar(tv, { ...vp, movil: false }, 'tv-ronda-final-resultado');
+    await ch.close(); await ct.close(); await cc.close();
+  });
+
+  // ---- 4. Registro de integrantes y cara a cara guiado con reloj: anfitrión + TV + celular (registro activado, como viene por defecto)
+  await intentar(`${vp.nombre}: registro y cara a cara guiado`, async () => {
+    const ch = await ctx(), ct = await browser.newContext({ viewport: vp.tv, hasTouch: vp.movil }), cc = await browser.newContext({ ...devices['iPhone 13'] });
+    const host = await ch.newPage(), tv = await ct.newPage(), cel = await cc.newPage();
+    host.on('dialog', d => d.accept());
+    await host.goto(`${JUEGO}/`); await host.click('#menu [data-ir="config"]');
+    await host.waitForFunction(() => document.querySelector('#n-banco').textContent.includes('·'));
+    await host.fill('input[name=caraSeg]', '30');
+    await host.selectOption('select[name=pantalla]', 'linea');
+    await host.click('#form-config button[type=submit]'); await host.waitForSelector('#registro.activa'); await host.waitForSelector('#reg-codigo');
+    const codigo = (await host.textContent('#reg-codigo')).trim();
+    await marcar(host, vp, 'host-registro-vacio');
+    await tv.goto(`${JUEGO}/publico.html?sala=${codigo}`); await tv.waitForSelector('#roster:not([hidden])', { timeout: 15000 });
+    const agregar = async (i, n) => { const inp = host.locator(`.reg-fam[data-fam="${i}"] .reg-add input`); await inp.fill(n); await inp.press('Enter'); };
+    await agregar(0, 'Ana'); await agregar(0, 'Beto'); await agregar(0, 'Nombre de veinticuatro ch'); await agregar(1, 'Luis'); await agregar(1, 'Carla');
+    await cel.goto(`${JUEGO}/zumbador.html?sala=${codigo}&equipo=1`); await cel.waitForSelector('#registro.activa');
+    await marcar(cel, { nombre: vp.nombre, movil: true }, 'celular-registro-nombre', { completa: false });
+    await cel.fill('#rnombre', 'Dani'); await cel.tap('#reg-boton'); await cel.waitForSelector('#zumbador.activa', { timeout: 15000 });
+    await marcar(cel, { nombre: vp.nombre, movil: true }, 'celular-registrado', { completa: false });
+    await host.waitForFunction(() => document.querySelectorAll('.reg-fam .reg-fila').length === 6, null, { timeout: 15000 });
+    await host.click('.reg-fam[data-fam="1"] .reg-fila:nth-child(2) .reg-cap');
+    await marcar(host, vp, 'host-registro-completo'); await marcar(tv, { ...vp, movil: false }, 'tv-registro-integrantes');
+    await host.click('#btn-empezar'); await host.waitForSelector('#cara:not([hidden])');
+    await marcar(host, vp, 'host-cara-integrantes-abierto', { completa: false }); await marcar(tv, { ...vp, movil: false }, 'tv-cara-integrantes-abierto');
+    await host.keyboard.press('a'); await host.waitForFunction(() => document.querySelector('#cara-estado').textContent.includes('Responde Ana'));
+    await marcar(host, vp, 'host-cara-con-reloj', { completa: false }); await marcar(tv, { ...vp, movil: false }, 'tv-cara-con-reloj');
+    await host.click('#cara-acc button:has-text("No está")'); await host.click('#cara-acc button:has-text("No está")');
+    await host.waitForFunction(() => document.querySelector('#cara-estado').textContent.includes('Nadie acertó'));
+    await marcar(host, vp, 'host-cara-nulo', { completa: false }); await marcar(tv, { ...vp, movil: false }, 'tv-cara-nulo');
+    for (let k = 0; k < 8 && !(await host.textContent('#cara-acc button.verde')).includes('Ya pasaron'); k++) {   // avanza par por par hasta el último
+      await host.click('#cara-acc button.verde'); await host.keyboard.press('a');
+      await host.click('#cara-acc button:has-text("No está")'); await host.click('#cara-acc button:has-text("No está")');
+      await host.waitForFunction(() => document.querySelector('#cara-estado').textContent.includes('Nadie acertó'));
+    }
+    await host.click('#cara-acc button.verde');
+    await host.waitForFunction(() => document.querySelector('#cara-estado').textContent.includes('ya pasaron todos'), null, { timeout: 5000 });
+    await marcar(host, vp, 'host-cara-agotado', { completa: false }); await marcar(tv, { ...vp, movil: false }, 'tv-cara-agotado');
     await ch.close(); await ct.close(); await cc.close();
   });
 }

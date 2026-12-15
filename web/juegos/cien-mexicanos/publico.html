@@ -11,8 +11,17 @@
 <canvas id="confetti"></canvas>
 <div id="aviso" class="aviso-pantalla" hidden><div class="aviso-x"></div><div class="aviso-txt"></div></div>
 <button id="activar" class="btn grande">Haz clic para activar el sonido</button>
+<div id="barra" class="barra" hidden>
+  <ol id="pasos" class="pasos" aria-label="Pasos de la partida"></ol>
+  <p id="que-sigue" class="que-sigue"></p>
+</div>
 
-<main id="espera" class="pantalla activa"><img class="logo" src="img/logo-100.png" alt=""><p>Esperando al anfitrión… sala <b id="sala"></b></p><p id="conexion" class="aviso"></p></main>
+<main id="espera" class="pantalla activa">
+  <img class="logo" src="img/logo-100.png" alt="">
+  <p id="espera-msg"><span id="espera-txt">Esperando al anfitrión…</span> sala <b id="sala"></b></p>
+  <p id="conexion" class="aviso"></p>
+  <div id="roster" class="roster" hidden></div>
+</main>
 
 <main id="codigo" class="pantalla">
   <img class="logo" src="img/logo-100.png" alt="">
@@ -35,7 +44,7 @@
   </div>
   <div id="cara-pub" class="cara-pub" hidden>
     <div class="cara-titulo">¡CARA A CARA!</div>
-    <div class="cara-vs"><span class="cara-eq"></span><b>VS</b><span class="cara-eq"></span></div>
+    <div class="cara-vs"><span class="cara-eq"><span class="cj"></span><small class="cf"></small></span><b>VS</b><span class="cara-eq"><span class="cj"></span><small class="cf"></small></span></div>
     <div class="cara-msg"></div>
   </div>
   <div id="robo" class="robo" hidden>¡Oportunidad de robo!</div>

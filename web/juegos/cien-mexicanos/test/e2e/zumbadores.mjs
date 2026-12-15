@@ -21,6 +21,7 @@ await host.goto(`${BASE}/`);
 await host.click('#menu [data-ir="config"]');
 await host.waitForFunction(() => document.querySelector('#n-banco').textContent.includes('·'));
 await host.selectOption('select[name=pantalla]', 'linea');
+await host.uncheck('input[name=registro]');   // la pantalla de registro tiene su propia prueba (registro-flujo.mjs)
 await host.click('#form-config button[type=submit]');
 await host.waitForSelector('#sala-codigo');
 const codigo = await txt(host, '#sala-codigo');
@@ -32,6 +33,7 @@ ok('los botones de enlace llevan el nombre de cada familia', (await host.locator
 
 // ---- celular 1: enlace directo con familia; celular 2: escribe el código y elige familia
 await cel0.goto(`${BASE}/zumbador.html?sala=${codigo}&equipo=1`);
+await cel0.waitForSelector('#registro.activa'); await cel0.click('#zsin');   // sin nombre: el flujo anterior al registro
 await cel0.waitForSelector('#zumbador.activa');
 await cel1.goto(`${BASE}/zumbador.html`);
 await cel1.waitForSelector('#codigo.activa');
@@ -41,6 +43,7 @@ await cel1.fill('input[name=sala]', codigo.toLowerCase()); await cel1.click('#fo
 await cel1.waitForSelector('#familia.activa');
 ok('celular: sin familia en la URL pregunta cuál es', true);
 await cel1.click('#familia [data-eq="2"]');
+await cel1.waitForSelector('#registro.activa'); await cel1.click('#zsin');
 await cel1.waitForSelector('#zumbador.activa');
 
 await host.waitForFunction(() => document.querySelectorAll('#cara-celulares [data-listo="1"]').length === 2, null, { timeout: 15000 });

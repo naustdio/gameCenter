@@ -56,7 +56,7 @@
 .robo-ctl[hidden] { display:none; }
 
 /* Pantalla pública: todo el tablero cabe en la ventana, sea cual sea su alto (TV, proyector, 720p) */
-.vista-publica #juego.activa { display:flex; flex-direction:column; height:100vh; padding:10px 16px; gap:6px; max-width:1200px; }
+.vista-publica #juego.activa { display:flex; flex-direction:column; padding:10px 16px; gap:6px; max-width:1200px; }
 .vista-publica #juego .centro { margin:0; } .vista-publica #juego .pregunta { margin:2px 0; min-height:0; font-size:clamp(1.1rem,4.6vh,2.6rem); }
 .vista-publica #juego .tablero { flex:1; min-height:0; max-width:1000px; width:100%; grid-template-rows:repeat(5, minmax(0,1fr)); gap:1vh; }
 .vista-publica #juego .tablero li { height:auto; min-height:0; }
@@ -107,7 +107,7 @@ table.rf-host { width:100%; border-collapse:collapse; }
 .rf-host th, .rf-host td { border-bottom:1px solid #fff3; padding:6px 8px; text-align:left; }
 .rf-host tr.actual td { background:#f4c43033; }
 .rf-host tfoot td { font-weight:700; color:var(--dorado); }
-#rondafinal.activa { display:flex; flex-direction:column; height:100vh; padding:10px 16px 56px; gap:8px; max-width:1200px; }   /* abajo queda espacio para el botón de sonido */
+#rondafinal.activa { display:flex; flex-direction:column; padding:10px 16px 56px; gap:8px; max-width:1200px; }   /* abajo queda espacio para el botón de sonido */
 .rf-cab { text-align:center; color:var(--dorado); font-weight:900; letter-spacing:.08em; font-size:clamp(1rem,3.4vh,1.8rem); }
 .rf-tabla { flex:1; min-height:0; display:grid; grid-template-rows:repeat(5, minmax(0,1fr)); gap:1vh; }
 .rf-fila { display:grid; grid-template-columns:2fr 1fr 1fr; gap:10px; align-items:stretch; }
@@ -139,3 +139,93 @@ table.rf-host { width:100%; border-collapse:collapse; }
 #form-config label { margin:0; }
 /* Tabla de la ronda final del anfitrión en celular: la pregunta ya se ve arriba, aquí solo número y respuestas */
 @media (max-width:640px) { .rf-host th:nth-child(2), .rf-host td:nth-child(2) { display:none; } .rf-host th, .rf-host td { padding:8px 6px; } }
+
+/* ---------- Registro, barra de pasos y cara a cara guiado (entrega 2) ---------- */
+
+/* Barra de pasos y "qué sigue": la misma en el anfitrión y en la pantalla pública */
+.barra { max-width:1100px; margin:0 auto; padding:12px 16px 0; }
+.pasos { list-style:none; margin:0; padding:0; display:flex; gap:6px; justify-content:center; }
+.paso { display:flex; align-items:center; justify-content:center; gap:6px; min-height:36px; padding:0 14px; border-radius:999px; border:2px solid #fff3; color:#fffa; font-size:.9rem; white-space:nowrap; min-width:0; }
+.paso .ico { font-size:1.2rem; }
+.paso.hecho { color:var(--dorado); border-color:#f4c43066; }
+.paso.actual { background:var(--dorado); border-color:var(--dorado); color:#1a1a1a; font-weight:700; }
+.que-sigue { margin:10px 0 0; text-align:center; font-size:clamp(1rem,2.2vw,1.35rem); line-height:1.3; }
+@media (max-width:640px) {
+  .pasos { gap:4px; }
+  .paso { width:38px; padding:0; flex:none; }
+  .paso .paso-txt { display:none; }
+  .paso.actual { width:auto; flex:1 1 auto; padding:0 10px; font-size:.85rem; overflow:hidden; }
+  .paso.actual .paso-txt { display:inline; overflow:hidden; text-overflow:ellipsis; }
+}
+.vista-publica .barra { flex:none; width:100%; padding:8px 16px 0; }
+.vista-publica .paso { min-height:clamp(28px,5vh,40px); font-size:clamp(.8rem,2.4vh,1.1rem); }
+.vista-publica .que-sigue { margin-top:6px; font-size:clamp(1rem,3vh,1.6rem); }
+
+/* La pantalla pública se reparte en columna: barra arriba y la pantalla activa ocupa el resto, sin desplazarse */
+body.vista-publica { display:flex; flex-direction:column; height:100vh; height:100dvh; }
+.vista-publica .pantalla.activa { width:100%; flex:1 1 0; min-height:0; }
+
+/* Integrantes de las familias (solo lectura): TV y anfitrión durante la partida */
+.roster { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr)); gap:12px; width:100%; max-width:1000px; margin:0 auto; }
+.roster-fam { text-align:left; background:#0008; border:3px solid var(--c,var(--dorado)); border-radius:14px; padding:10px 14px; min-width:0; }
+.roster-fam h3 { margin:0 0 6px; font-size:clamp(1rem,3vh,1.5rem); }
+.roster-lista { list-style:none; margin:0; padding:0; column-width:9rem; column-gap:16px; font-size:clamp(.95rem,2.6vh,1.35rem); }
+.roster-lista li { break-inside:avoid; padding:2px 0; overflow-wrap:anywhere; }
+.roster-lista .cap { color:var(--dorado); font-weight:700; }
+.roster-lista .vacio { color:#fff9; font-style:italic; }
+#espera.con-roster.activa { padding-top:1.5vh; gap:1.2vh; }
+#espera.con-roster .logo { max-height:12vh; width:auto; }
+#espera p { margin:0; }
+#roster-juego { margin:8px auto; }
+
+/* Registro del anfitrión */
+.reg-intro, .reg-nota { max-width:760px; margin:0 auto 10px; text-align:center; }
+.reg-nota { color:#fffb; font-size:.9rem; }
+#reg-sala { margin-bottom:16px; } #reg-sala p { margin:0; } #reg-sala b { word-break:break-all; }
+.reg-fams { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr)); gap:16px; max-width:1100px; margin:16px auto; align-items:start; }
+.reg-fam { background:#0007; border:3px solid var(--c,var(--dorado)); border-radius:14px; padding:16px; display:grid; gap:14px; min-width:0; }
+.reg-cab { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+.reg-cab h3 { margin:0; font-size:1.25rem; overflow-wrap:anywhere; } .reg-cab small { color:#fffb; flex:none; }
+.reg-lista { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+.reg-fila { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; gap:8px; align-items:center; }
+.reg-fila .btn { width:44px; min-height:44px; padding:0; display:grid; place-items:center; font-size:1.3rem; }
+.reg-cap { color:#fff9; }
+.reg-fila.capitan .reg-cap { background:var(--dorado); color:#1a1a1a; }
+.reg-fila.capitan .reg-nombre { box-shadow:0 0 0 2px var(--dorado); }
+.reg-nombre { min-height:44px; }
+.reg-vacio { color:#fff9; font-style:italic; padding:6px 2px; }
+.reg-add { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:end; }
+.reg-add .btn { min-height:44px; display:inline-flex; align-items:center; gap:6px; }
+.reg-add input { min-height:44px; }
+#registro > .botones { margin-top:18px; }
+#cara-reloj { justify-self:center; }
+
+/* Cara a cara en la TV: con integrantes se ve el nombre y debajo la familia */
+.cara-eq .cf { font-size:.6em; opacity:.85; margin-left:.5em; }
+.cara-eq .cf:empty { display:none; }
+
+/* Registro desde el celular */
+.vista-zumbador input { -webkit-user-select:text; user-select:text; }
+body.vista-zumbador:has(#registro.activa) { overflow:auto; }
+.vista-zumbador #registro.activa { justify-content:flex-start; padding-top:8vh; }
+.vista-zumbador #rfamilia { color:var(--c,var(--dorado)); margin:0; }
+.vista-zumbador #form-registro { width:100%; text-align:left; }
+.enlace-sin { color:var(--dorado); text-decoration:underline; min-height:44px; padding:0 12px; display:inline-flex; align-items:center; }
+.zquien { margin:0; white-space:pre-line; color:#fffd; font-size:1rem; line-height:1.4; }
+#rnombre { min-height:48px; font-size:1.2rem; }
+@media (max-width:640px) { .cara-vs { flex-wrap:wrap; gap:6px 10px; } .cara-eq { max-width:100%; overflow-wrap:anywhere; } }
+
+/* TV 1280×720: con la barra de pasos y el banner del cara a cara el tablero conserva filas de buen tamaño */
+.vista-publica #juego .familia { padding:4px 10px; }
+.vista-publica #juego .familia .nombre { font-size:clamp(.9rem,2.6vh,1.2rem); }
+.vista-publica #juego .familia .pts { font-size:clamp(1.4rem,4vh,2.4rem); line-height:1.1; }
+.vista-publica #juego .banco { display:flex; align-items:center; gap:10px; padding:2px 16px; }
+.vista-publica #juego .banco b { font-size:clamp(1.2rem,3.6vh,1.9rem); }
+.vista-publica #juego .pregunta { font-size:clamp(1rem,3.7vh,2.2rem); line-height:1.15; }
+.vista-publica .cara-pub { padding:3px 14px; }
+.vista-publica .cara-titulo { font-size:clamp(.8rem,2.4vh,1.3rem); line-height:1.1; }
+.vista-publica .cara-vs { font-size:clamp(1rem,3.3vh,1.7rem); }
+.vista-publica .cara-msg { font-size:clamp(.9rem,2.6vh,1.3rem); min-height:0; line-height:1.15; }
+.codigo { display:inline-block; white-space:nowrap; }
+#espera .roster-lista { font-size:clamp(1.05rem,3.2vh,1.8rem); }
+#espera .roster-fam h3 { font-size:clamp(1.1rem,3.6vh,2rem); }

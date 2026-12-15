@@ -20,6 +20,7 @@ await host.waitForFunction(() => document.querySelector('#n-banco').textContent.
 await host.selectOption('select[name=pantalla]', 'linea');
 await host.fill('input[name=segundos]', '5');
 await host.selectOption('select[name=caraACara]', 'no');
+await host.uncheck('input[name=registro]');   // la pantalla de registro tiene su propia prueba (registro-flujo.mjs)
 await host.click('#form-config button[type=submit]');
 await host.waitForSelector('#juego.activa');
 await host.waitForSelector('#sala-linea:not([hidden])', { timeout: 15000 });

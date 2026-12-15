@@ -20,6 +20,7 @@ await host.click('#menu [data-ir="config"]');
 await host.waitForFunction(() => document.querySelector('#n-banco').textContent.includes('·'));
 ok('el cara a cara viene activado "en cada ronda" por defecto', await host.inputValue('select[name=caraACara]') === 'cada');
 await host.selectOption('select[name=pantalla]', 'linea');
+await host.uncheck('input[name=registro]');   // la pantalla de registro tiene su propia prueba (registro-flujo.mjs)
 await host.click('#form-config button[type=submit]');
 await host.waitForSelector('#sala-codigo');
 const codigo = await txt(host, '#sala-codigo');

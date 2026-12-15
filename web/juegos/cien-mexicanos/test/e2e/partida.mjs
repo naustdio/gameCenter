@@ -26,6 +26,7 @@ await host.fill('input[name=segundos]', '5');
 await host.selectOption('select[name=caraACara]', 'no');
 await host.screenshot({ path: `${OUT}/01-config.png`, fullPage: true });
 
+await host.uncheck('input[name=registro]');   // la pantalla de registro tiene su propia prueba (registro-flujo.mjs)
 const [pub] = await Promise.all([ctx.waitForEvent('page'), host.click('#form-config button[type=submit]')]);
 pub.on('console', m => { if (m.type() === 'error') errores.push('pública: ' + m.text()); });
 pub.on('pageerror', e => errores.push('pública: ' + e.message));

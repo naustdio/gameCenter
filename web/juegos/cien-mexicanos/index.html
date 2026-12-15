@@ -10,6 +10,10 @@
 <body>
 <canvas id="confetti"></canvas>
 <div id="toast" class="toast" hidden></div>
+<div id="barra" class="barra" hidden>
+  <ol id="pasos" class="pasos" aria-label="Pasos de la partida"></ol>
+  <p id="que-sigue" class="que-sigue" aria-live="polite"></p>
+</div>
 
 <section id="menu" class="pantalla activa">
   <img class="logo" src="img/logo-100.png" alt="100 Mexicanos Dijeron">
@@ -28,6 +32,8 @@
     <details open><summary>Equipos</summary>
       <label>Número de equipos<select name="nEquipos"><option>2</option><option>3</option><option>4</option></select></label>
       <div id="equipos" class="lista"></div>
+      <label class="check"><input type="checkbox" name="registro"> Registrar a los integrantes antes de empezar</label>
+      <small>Cada familia anota a sus jugadores y a su capitán (aquí o desde sus celulares) y el cara a cara va por turnos de integrantes. Sin registro, el cara a cara es entre familias.</small>
     </details>
     <details open><summary>Reglas de la ronda</summary>
       <div class="fila">
@@ -50,6 +56,18 @@
         </select>
       </label>
       <small>Un jugador de cada familia zumba; quien dé la respuesta más popular decide si juega o pasa. Solo con 2 familias. Si lo desactivas, tú eliges qué familia juega.</small>
+      <div class="fila">
+        <label>Segundos por turno en el cara a cara<input name="caraSeg" type="number" min="0" max="30"></label>
+        <label>Si nadie acierta
+          <select name="caraNulo"><option value="siguiente">Pasan los siguientes integrantes</option><option value="repetir">Se repiten los zumbadores</option></select>
+        </label>
+      </div>
+      <small>0 segundos = sin reloj. "Pasan los siguientes" solo aplica si registraste integrantes; si no, se repiten los zumbadores.</small>
+      <div class="fila">
+        <label>Entre rondas<select name="entreRondas"><option value="auto">Automático</option><option value="manual">Manual</option></select></label>
+        <label>Segundos del resumen<input name="entreSeg" type="number" min="0" max="30"></label>
+      </div>
+      <small>Por ahora solo se guarda: lo usará el juego guiado de la siguiente entrega.</small>
       <label class="check"><input type="checkbox" name="tiempoCuentaStrike"> Si se acaba el tiempo, cuenta como strike</label>
       <div class="fila">
         <label>Multiplicador inicial<select name="mult"><option value="1">x1</option><option value="2">x2</option><option value="3">x3</option></select></label>
@@ -106,6 +124,29 @@
   </form>
 </section>
 
+<section id="registro" class="pantalla">
+  <h2>Registro de integrantes</h2>
+  <p class="reg-intro">Anota a los jugadores de cada familia y marca con la estrella a su capitán: el capitán abre el cara a cara y, si nadie acierta, pasan los siguientes.</p>
+  <section id="reg-sala" class="panel ancho" hidden>
+    <h3>Registro desde los celulares</h3>
+    <p>Pantalla pública (TV): abre <b id="reg-url-tv"></b> y escribe el código <b id="reg-codigo" class="codigo"></b></p>
+    <p>Celulares: cada jugador abre <b id="reg-url-cel"></b> y se registra con su nombre.</p>
+    <p id="reg-sala-aviso" class="aviso" hidden></p>
+    <div class="botones">
+      <button type="button" class="btn" id="reg-copiar-tv">Copiar enlace de la TV</button>
+      <button type="button" class="btn" id="reg-copiar-cel">Copiar enlace de registro</button>
+    </div>
+  </section>
+  <p id="reg-local" class="reg-nota" hidden>Para que los jugadores se registren desde sus celulares elige "En otro dispositivo (TV o tablet)" en la configuración.</p>
+  <div id="registro-fams" class="reg-fams"></div>
+  <p id="reg-aviso" class="aviso" role="status" hidden></p>
+  <p id="reg-estado" class="reg-nota"></p>
+  <div class="botones">
+    <button type="button" class="btn" data-ir="config">Atrás</button>
+    <button type="button" class="btn grande" id="btn-empezar">Empezar partida</button>
+  </div>
+</section>
+
 <section id="juego" class="pantalla">
   <header class="marcador"><div id="familias" class="familias"></div></header>
   <div class="centro">
@@ -114,9 +155,14 @@
     <label class="mini">Multiplicador <select id="mult"><option value="1">x1</option><option value="2">x2</option><option value="3">x3</option></select></label>
     <small id="estado-publica"></small>
   </div>
+  <details id="roster-juego" class="ancho" hidden>
+    <summary>Integrantes de las familias</summary>
+    <div id="roster-juego-lista" class="roster"></div>
+  </details>
   <section id="cara" class="panel ancho" hidden>
     <h3>¡Cara a cara!</h3>
     <p id="cara-estado"></p>
+    <div id="cara-reloj" class="reloj en-linea" hidden></div>
     <div id="cara-acc" class="botones"></div>
     <p id="cara-celulares"></p>
     <div id="cel-enlaces" class="botones" hidden>

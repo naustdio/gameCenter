@@ -1,4 +1,49 @@
 // Pintado compartido por la vista del anfitrión y la pública. Solo lee el estado `g`.
+import { icono } from '../../../shared/gc.js';
+import { ordenMiembros } from './engine.js';
+
+// Barra de pasos: [clave de pasoActual, ícono, texto]. En celular solo el paso actual muestra el texto (ver juego.css).
+export const PASOS = [['registro', 'users', 'Registro'], ['cara', 'bell', 'Cara a cara'], ['juego', 'game-controller', 'Juego'], ['robo', 'hand-grabbing', 'Robo'], ['cierre', 'flag-checkered', 'Cierre'], ['ronda-final', 'trophy', 'Ronda final']];
+
+// `paso` viene de engine.pasoActual. En 'final' (la partida terminó) todo queda hecho menos la ronda final.
+export function pintarPasos(ol, paso) {
+  if (ol.children.length !== PASOS.length) {
+    ol.replaceChildren(...PASOS.map(([clave, ico, txt]) => {
+      const li = document.createElement('li');
+      li.className = 'paso'; li.dataset.paso = clave; li.title = txt; li.setAttribute('aria-label', txt);
+      const t = document.createElement('span'); t.className = 'paso-txt'; t.textContent = txt;
+      li.append(icono(ico), t);
+      return li;
+    }));
+  }
+  const ref = paso === 'final' ? PASOS.length - 1.5 : PASOS.findIndex(p => p[0] === paso);
+  [...ol.children].forEach((li, i) => {
+    li.classList.toggle('actual', i === ref);
+    li.classList.toggle('hecho', i < ref);
+    i === ref ? li.setAttribute('aria-current', 'step') : li.removeAttribute('aria-current');
+  });
+}
+
+// "Ana (Familia 1)" o solo la familia si no hay integrantes.
+export const etiquetaJugador = (jugador, familia) => (jugador ? `${jugador} (${familia})` : familia);
+
+// Integrantes de cada familia, solo lectura (el capitán va primero y lleva estrella).
+export function pintarRoster(el, familias) {
+  el.replaceChildren(...familias.map(f => {
+    const card = document.createElement('section'), h = document.createElement('h3'), ul = document.createElement('ul');
+    card.className = 'roster-fam'; card.style.setProperty('--c', f.color);
+    h.textContent = f.nombre; ul.className = 'roster-lista';
+    const orden = ordenMiembros(f);
+    ul.append(...(orden.length ? orden : [null]).map((m, i) => {
+      const li = document.createElement('li');
+      if (!m) { li.className = 'vacio'; li.textContent = 'Sin integrantes'; return li; }
+      if (i === 0) { li.className = 'cap'; li.append(icono('star'), ' ' + m.nombre); li.title = 'Capitán'; } else li.textContent = m.nombre;
+      return li;
+    }));
+    card.append(h, ul);
+    return card;
+  }));
+}
 
 export function pintarMarcador(el, g, { onTurno = null } = {}) {
   if (el.children.length !== g.familias.length) {
