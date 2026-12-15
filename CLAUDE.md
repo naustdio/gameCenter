@@ -1,0 +1,27 @@
+# Game Center — contexto para quien retome el proyecto
+
+Plataforma que reúne juegos en **un solo sitio** (`web/`), **una instancia de Supabase** (`supabase/`, un esquema por juego) y una **administración común**. Primer juego: **100 Mexicanos Dijeron** (`web/juegos/cien-mexicanos/`, esquema `cien_mexicanos`). Lee `README.md` y `web/juegos/cien-mexicanos/README.md` para el detalle; el historial de decisiones está en `odd/tasks/*.md`.
+
+## Estado (completo y publicado en `main`)
+Catálogo + administración común (juegos e IA) · banco de preguntas por temáticas con aprobación · IA con proveedor intercambiable (llaves cifradas en Vault, función Edge `ia`) · sala en línea para la TV (Supabase Realtime) · cara a cara con zumbadores (teclado, botones y celulares) · ronda final.
+Ideas pendientes: sembrar más preguntas de encuesta con la IA; **Basta digital** (otro juego, rama y carpeta propias); probar con TV/celulares físicos en cada cambio grande.
+
+## Cómo ejecutarlo
+- Docker vía Colima: `colima start --cpu 4 --memory 6 --disk 40`, luego `supabase start -x imgproxy,logflare,vector,supavisor,storage-api` (puertos **55xxx**; el proyecto POS-LCDG de la misma Mac usa los 543xx: no tocarlo).
+- Sitio: `cd web && python3 -m http.server 8000`; desde otro dispositivo usar `http://<IP de la Mac>:8000/` (no `localhost`).
+- Administrador local: `scripts/crear-admin.sh <correo>`; el enlace de acceso llega a Mailpit (`http://127.0.0.1:55324`).
+- Tras editar `supabase/functions/`: `docker restart supabase_edge_runtime_game-center`.
+- Pruebas: `node --test web/juegos/cien-mexicanos/test/*.test.mjs`, `node --test test/ia.test.mjs`, pgTAP con `docker exec` + psql (ver README), y navegador real con Playwright (`test/e2e/*.mjs`; instalar Playwright fuera del proyecto, ver README).
+
+## Reglas de trabajo acordadas con el usuario
+- **Una rama por juego** (`juego/<slug>`); se une a `main` y se publica **solo cuando el usuario lo aprueba** tras probarlo. Cambios de base de datos: una rama a la vez.
+- Antes de construir algo grande: explicar el diseño y confirmar; probar en navegador real y revisar capturas (diseño consistente azul/dorado, `shared/gc.css`).
+- Mensajes en español, claros y sin jerga, con tres partes: **qué hice / qué necesito de ti / qué sigue**.
+- Pedir confirmación antes de acciones externas (publicar, borrar, crear servicios de pago) y de usar credenciales. Nunca guardar llaves en el repositorio.
+
+## Seguridad y trampas conocidas
+- Autorización de escritura solo por `app_metadata.role = 'admin'` (nunca `user_metadata`); RLS en todo; la `service_role` jamás en el navegador; llaves de IA solo en Vault.
+- Colima solo comparte `$HOME` con Docker: el proyecto vive en `~/Proyectos/game-center` (no en `/Volumes`).
+- `supabase test db` falla en este entorno; `crypto.randomUUID` y el portapapeles no existen en `http://IP` (contexto no seguro).
+- Remoto: `git@github.com:naustdio/gameCenter.git` por SSH (llave `~/.ssh/id_ed25519`, sin frase). Los ajustes de permisos impiden que el agente lea `~/.ssh`.
+- `/Volumes/Javier/Proyectos/100 Mexicanos/` es el proyecto anterior (archivo histórico, repositorio ajeno de otra persona): no se usa ni se publica.
