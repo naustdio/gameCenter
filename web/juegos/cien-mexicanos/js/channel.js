@@ -72,7 +72,7 @@ export function crearCanalRealtime(db, sala) {
   };
 }
 
-import { totalesFinal } from './engine.js';
+import { totalesFinal, jugadorActual, jugadorSiguiente, resumenRonda } from './engine.js';
 
 // Ronda final: la TV solo ve la columna del jugador que está jugando; las dos se revelan al final.
 function instantaneaFinal(g) {
@@ -99,6 +99,9 @@ export function instantaneaPublica(g, ui) {
       final: instantaneaFinal(g),
       cara: g.cara ? { fase: g.cara.fase, buzz: g.cara.buzz, ganador: g.cara.ganador, intentos: g.cara.intentos, par: g.cara.par ?? [0, 0], agotado: !!g.cara.agotado } : null,
       banco: g.banco, mult: g.mult, strikes: g.strikes, maxStrikes: g.maxStrikes, enRobo: g.enRobo, cerrada: g.cerrada,
+      // juego guiado: quién responde (y quién sigue) y, al cerrar la ronda, el resumen; solo nombres y puntos ya públicos
+      turnoJ: g.turnoJ ? { ...g.turnoJ } : null, roboJ: g.roboJ ? { ...g.roboJ } : null,
+      jugador: jugadorActual(g) && { ...jugadorActual(g), siguiente: jugadorSiguiente(g) }, resumen: resumenRonda(g),
       titulo: ui.verPregunta && g.pregunta ? g.pregunta.titulo : '',
       respuestas: g.pregunta ? g.pregunta.respuestas.map((r, i) => g.reveladas[i] ? { texto: r.texto, puntos: r.puntos } : null) : [],
     },

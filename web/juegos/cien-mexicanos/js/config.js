@@ -11,6 +11,8 @@ export const DEFAULTS = {
   strikes: 3, segundos: 20, robo: true, caraACara: 'cada', rondaFinal: 'si', finalSegJ1: 20, finalSegJ2: 25, finalMeta: 200, finalPremio: '', tiempoCuentaStrike: true, modo: 'rondas', rondas: 0, objetivo: 300, mult: 1, multFinal: 1,
   // registro y cara a cara guiado
   registro: true, caraSeg: 5, caraNulo: 'siguiente', entreRondas: 'auto', entreSeg: 5,
+  // juego guiado (E3): false = modo libre, todo a mano
+  modoGuiado: true,
   // preguntas
   banco: true, custom: false, categorias: [], verPregunta: true,
   // sonido y apariencia
@@ -31,7 +33,7 @@ export function normalizar(c = {}) {
   const modo = c.modo === 'puntos' ? 'puntos' : 'rondas';
   return {
     equipos,
-    registro: c.registro !== false, caraSeg: num(c.caraSeg, 0, 30, d.caraSeg), entreSeg: num(c.entreSeg, 0, 30, d.entreSeg),
+    registro: c.registro !== false, modoGuiado: c.modoGuiado !== false, caraSeg: num(c.caraSeg, 0, 30, d.caraSeg), entreSeg: num(c.entreSeg, 0, 30, d.entreSeg),
     caraNulo: c.caraNulo === 'repetir' ? 'repetir' : 'siguiente', entreRondas: c.entreRondas === 'manual' ? 'manual' : 'auto',
     rondaFinal: c.rondaFinal === 'no' ? 'no' : 'si',
     finalSegJ1: num(c.finalSegJ1, 5, 60, d.finalSegJ1), finalSegJ2: num(c.finalSegJ2, 5, 90, d.finalSegJ2),

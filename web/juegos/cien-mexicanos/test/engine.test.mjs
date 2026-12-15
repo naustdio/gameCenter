@@ -385,3 +385,212 @@ test('la instantánea pública expone integrantes, capitán y par sin filtrar na
   assert.deepEqual(s.g.cara.par, [0, 0]); assert.equal(s.g.cara.agotado, false);
   assert.ok(!j.includes('r0') && !j.includes('r4'));
 });
+
+// ---------------------------------------------------------------------------------------------
+// E3: juego guiado (turnos por integrante, strikes automáticos, robo, cierre y resumen)
+// ---------------------------------------------------------------------------------------------
+import { jugadorActual, jugadorSiguiente, avanzarJugador, acertar, fallar, tiempoAgotado, cerrarRondaAuto, resumenRonda, pasoDetalle, revelarTodas } from '../js/engine.js';
+
+// Ronda ya en juego (sin cara a cara): juega la familia 0. A = Ana, Beto, Caro (capitán Ana); B = Luis, Mara.
+const guiada = (extra = {}, a = ['Ana', 'Beto', 'Caro'], b = ['Luis', 'Mara']) =>
+  iniciarRonda(nuevaPartida({ familias: [eq('Los Reyes', a), eq('Los Pumas', b)], ...extra }), mk('q'));
+const quien = g => jugadorActual(g)?.jugador;
+
+test('E3 turnos: el orden da la vuelta por los integrantes de la familia que juega', () => {
+  const g = guiada();
+  assert.deepEqual([quien(g), jugadorActual(g).posicion, jugadorActual(g).equipo, jugadorActual(g).familia], ['Ana', 0, 0, 'Los Reyes']);
+  assert.equal(jugadorSiguiente(g).jugador, 'Beto');
+  assert.ok(avanzarJugador(g)); assert.equal(quien(g), 'Beto');
+  avanzarJugador(g); assert.equal(quien(g), 'Caro'); assert.equal(jugadorSiguiente(g).jugador, 'Ana');
+  avanzarJugador(g); assert.equal(quien(g), 'Ana', 'da la vuelta');
+});
+test('E3 turnos: respeta el orden con capitán distinto (capitán primero)', () => {
+  const g = guiada(); g.familias[0].capitan = 2; setTurno(g, 0);
+  assert.equal(quien(g), 'Caro'); avanzarJugador(g); assert.equal(quien(g), 'Ana');
+});
+test('E3 turnos: respuesta correcta revela, suma al banco y pasa al siguiente', () => {
+  const g = guiada();
+  const r = acertar(g, 0);
+  assert.equal(r.cierre, null); assert.equal(g.banco, 50); assert.ok(g.reveladas[0]); assert.equal(quien(g), 'Beto');
+  assert.equal(acertar(g, 0), false, 'ya revelada: no cuenta ni avanza'); assert.equal(quien(g), 'Beto');
+  assert.equal(acertar(g, 99), false);
+});
+test('E3 turnos: incorrecta = strike y pasa al siguiente', () => {
+  const g = guiada();
+  const r = fallar(g);
+  assert.deepEqual([r.strike, r.robo, r.cierre], [true, false, null]); assert.equal(g.strikes, 1); assert.equal(quien(g), 'Beto');
+});
+test('E3 turnos: sin integrantes funciona a nivel familia (jugador null, no se mueve)', () => {
+  const g = guiada({}, [], []);
+  const j = jugadorActual(g);
+  assert.deepEqual([j.jugador, j.posicion, j.familia], [null, 0, 'Los Reyes']); assert.equal(jugadorSiguiente(g), null);
+  assert.ok(avanzarJugador(g)); assert.equal(jugadorActual(g).posicion, 0);
+  acertar(g, 0); fallar(g); assert.equal(g.strikes, 1); assert.equal(g.banco, 50);
+});
+test('E3 turnos: no hay jugador en turno sin pregunta, en el cara a cara ni con la ronda cerrada', () => {
+  assert.equal(jugadorActual(nuevaPartida({ familias: ['A', 'B'] })), null);
+  assert.equal(jugadorActual(conMiembros()), null, 'cara a cara');
+  const g = guiada(); asignar(g, 0); assert.equal(jugadorActual(g), null);
+  assert.equal(avanzarJugador(g), false); assert.equal(acertar(g, 1), false); assert.equal(fallar(g), false);
+});
+test('E3 turnos: tras decidirCara empieza quien estuvo en el podio de la familia que juega', () => {
+  for (const [jugar, esperado, turno] of [[true, 'Mara', 1], [false, 'Beto', 0]]) {
+    const g = conMiembros();
+    nulo(g); assert.equal(resolverNulo(g), 'siguiente');            // pasa el par [1,1]: Beto contra Mara
+    zumbar(g, 1); responderCara(g, 0); assert.equal(g.cara.ganador, 1);
+    assert.ok(decidirCara(g, jugar));
+    assert.equal(g.turno, turno); assert.equal(quien(g), esperado);
+  }
+});
+test('E3 turnos: tras decidirCara con los capitanes en el podio juega el capitán; sin integrantes, la familia', () => {
+  const g = conMiembros(); zumbar(g, 0); responderCara(g, 0); decidirCara(g, true);
+  assert.equal(quien(g), 'Ana');
+  const h = conCara(); zumbar(h, 1); responderCara(h, 0); decidirCara(h, true);
+  assert.deepEqual([jugadorActual(h).equipo, jugadorActual(h).jugador, jugadorActual(h).posicion], [1, null, 0]);
+});
+test('E3 turnos: darControlCara y setTurno reinician al capitán de la familia elegida', () => {
+  const g = conMiembros(['Ana', 'Beto'], ['Luis', 'Mara']); nulo(g); resolverNulo(g); nulo(g); assert.equal(resolverNulo(g), 'agotado');
+  assert.ok(darControlCara(g, 1)); assert.equal(quien(g), 'Luis');
+  avanzarJugador(g); setTurno(g, 0); assert.equal(quien(g), 'Ana');
+});
+
+test('E3 tiempo: agotado cuenta como strike solo si tiempoCuentaStrike', () => {
+  const g = guiada();
+  assert.deepEqual([tiempoAgotado(g, true).strike, g.strikes, quien(g)], [true, 1, 'Beto']);
+  const r = tiempoAgotado(g, false);
+  assert.deepEqual([r.strike, r.robo, r.cierre, g.strikes, quien(g)], [false, false, null, 1, 'Caro'], 'solo avisa y pasa al siguiente');
+  assert.equal(tiempoAgotado(guiada()).strike, true, 'por defecto cuenta');
+});
+test('E3 tiempo: agotado en el robo es un fallo del robo aunque no cuente strike', () => {
+  const g = guiada(); fallar(g); fallar(g); fallar(g);
+  assert.ok(g.enRobo);
+  const r = tiempoAgotado(g, false);
+  assert.equal(r.strike, false); assert.deepEqual([r.cierre.equipo, g.cerrada], [0, true]);
+});
+
+test('E3 robo: el tercer strike abre el robo con un integrante de la otra familia (capitán la primera vez)', () => {
+  const g = guiada(); acertar(g, 0);                 // Ana acierta (50)
+  fallar(g); fallar(g);
+  const r = fallar(g);
+  assert.deepEqual([r.strike, r.robo, r.cierre, g.enRobo, g.cerrada], [true, true, null, true, false]);
+  assert.deepEqual(g.roboJ, { equipo: 1, pos: 0 });
+  const j = jugadorActual(g);
+  assert.deepEqual([j.equipo, j.jugador, j.robo, pasoActual(g)], [1, 'Luis', true, 'robo']);
+  assert.equal(jugadorSiguiente(g), null, 'en el robo solo juega uno');
+  assert.equal(avanzarJugador(g), false);
+});
+test('E3 robo: acierto = el banco por el multiplicador es del que roba', () => {
+  const g = guiada({ mult: 2 }); acertar(g, 0); fallar(g); fallar(g); fallar(g);
+  const r = acertar(g, 1);                                    // Luis acierta la #2 (45): banco 95
+  assert.deepEqual(r.cierre, { equipo: 1, puntos: 190 });
+  assert.equal(g.familias[1].puntos, 190); assert.equal(g.familias[0].puntos, 0); assert.ok(g.cerrada && !g.enRobo);
+  assert.equal(resumenRonda(g).motivo, 'robo');
+});
+test('E3 robo: fallo o tiempo agotado = el banco se queda con la familia original', () => {
+  const g = guiada(); acertar(g, 0); fallar(g); fallar(g); fallar(g);
+  const r = fallar(g);
+  assert.deepEqual(r.cierre, { equipo: 0, puntos: 50 }); assert.equal(g.familias[0].puntos, 50); assert.equal(g.familias[1].puntos, 0);
+  assert.equal(resumenRonda(g).motivo, 'robo-fallido');
+  const h = guiada(); acertar(h, 0); fallar(h); fallar(h); fallar(h);
+  assert.deepEqual(tiempoAgotado(h, true).cierre, { equipo: 0, puntos: 50 });
+});
+test('E3 robo: la siguiente vez roba el siguiente integrante de esa familia', () => {
+  const g = guiada(); fallar(g); fallar(g); fallar(g); assert.equal(quien(g), 'Luis'); fallar(g);
+  iniciarRonda(g, mk('q2')); setTurno(g, 0); fallar(g); fallar(g); fallar(g);
+  assert.equal(quien(g), 'Mara'); assert.deepEqual(g.roboJ, { equipo: 1, pos: 1 });
+});
+test('E3 robo: se reinicia en cada ronda', () => {
+  const g = guiada(); fallar(g); fallar(g); fallar(g); fallar(g);
+  iniciarRonda(g, mk('q2')); assert.equal(g.roboJ, null); assert.equal(g.cierre, null); assert.equal(quien(g), 'Ana');
+});
+test('E3 robo desactivado: el tercer strike cierra la ronda y el banco va a la familia que jugaba', () => {
+  const g = guiada({ robo: false }); acertar(g, 0); fallar(g); fallar(g);
+  const r = fallar(g);
+  assert.deepEqual([r.strike, r.robo, r.cierre, g.enRobo, g.cerrada], [true, false, { equipo: 0, puntos: 50 }, false, true]);
+  assert.equal(g.familias[0].puntos, 50); assert.equal(resumenRonda(g).motivo, 'strikes');
+});
+test('E3 robo: respeta maxStrikes distinto de 3', () => {
+  const g = guiada({ maxStrikes: 2 }); fallar(g); assert.ok(!g.enRobo); fallar(g); assert.ok(g.enRobo);
+});
+
+test('E3 cierre: al revelar todas se asigna sola a la familia que jugaba (banco × multiplicador)', () => {
+  const g = guiada({ mult: 3 }, ['Ana', 'Beto'], ['Luis']); setTurno(g, 1);
+  for (let i = 0; i < 4; i++) assert.equal(acertar(g, i).cierre, null);
+  assert.equal(g.cerrada, false);
+  const r = acertar(g, 4);
+  assert.deepEqual(r.cierre, { equipo: 1, puntos: (50 + 45 + 40 + 35 + 30) * 3 });
+  assert.equal(g.familias[1].puntos, 600); assert.equal(g.familias[0].puntos, 0); assert.equal(g.banco, 0);
+});
+test('E3 cierre: cerrarRondaAuto devuelve null si no corresponde y es idempotente', () => {
+  const g = guiada(); assert.equal(cerrarRondaAuto(g), null); acertar(g, 0);
+  assert.equal(cerrarRondaAuto(g), null);
+  fallar(g); fallar(g); fallar(g); assert.equal(cerrarRondaAuto(g), null, 'en robo espera al que roba');
+  revelarTodas(g); resolverRobo(g, null); assert.equal(cerrarRondaAuto(g), null, 'ya cerrada');
+  assert.equal(cerrarRondaAuto(nuevaPartida({ familias: ['A', 'B'] })), null);
+});
+test('E3 cierre: cerrarRondaAuto cierra si ya estaban todas reveladas a mano', () => {
+  const g = guiada(); g.pregunta.respuestas.forEach((_, i) => revelar(g, i));
+  assert.deepEqual(cerrarRondaAuto(g), { equipo: 0, puntos: 200 });
+});
+
+test('E3 resumen: datos de texto con la familia, los puntos y el marcador', () => {
+  const g = guiada({ mult: 2 }); g.familias[1].puntos = 10;
+  assert.equal(resumenRonda(g), null, 'ronda abierta');
+  acertar(g, 0); acertar(g, 1); asignar(g, 0);
+  const r = resumenRonda(g);
+  assert.deepEqual([r.equipo, r.familia, r.puntos, r.banco, r.mult, r.motivo], [0, 'Los Reyes', 190, 95, 2, 'manual']);
+  assert.equal(r.texto, 'Los Reyes suman 190 puntos');
+  assert.deepEqual(r.marcador.map(m => [m.nombre, m.puntos]), [['Los Reyes', 190], ['Los Pumas', 10]]);
+  assert.equal(r.detalle, '');
+});
+test('E3 resumen: detalle por motivo y singular de "punto"', () => {
+  const g = guiada(); acertar(g, 0); fallar(g); fallar(g); fallar(g); acertar(g, 1);
+  let r = resumenRonda(g); assert.equal(r.texto, 'Los Pumas suman 95 puntos'); assert.match(r.detalle, /robo exitoso.*Los Pumas/i);
+  const h = guiada(); acertar(h, 0); fallar(h); fallar(h); fallar(h); fallar(h);
+  r = resumenRonda(h); assert.match(r.detalle, /Los Pumas no logr.* robar/i); assert.match(r.detalle, /Los Reyes/);
+  const k = guiada({}, [], []); k.pregunta.respuestas[0].puntos = 1; acertar(k, 0); asignar(k, 0);
+  assert.equal(resumenRonda(k).texto, 'Los Reyes suman 1 punto');
+  const d = guiada(); d.pregunta.respuestas.forEach((_, i) => acertar(d, i)); assert.equal(resumenRonda(d).motivo, 'completa');
+});
+
+test('E3 pasos: pasoActual no cambia y pasoDetalle agrega jugador, segundos y resumen', () => {
+  const g = guiada();
+  assert.equal(pasoActual(g), 'juego');
+  let d = pasoDetalle(g, { seg: 12 });
+  assert.deepEqual([d.paso, d.jugador.jugador, d.siguiente.jugador, d.seg, d.resumen], ['juego', 'Ana', 'Beto', 12, null]);
+  fallar(g); fallar(g); fallar(g);
+  d = pasoDetalle(g, {}); assert.deepEqual([d.paso, d.jugador.jugador, d.jugador.equipo, d.siguiente, d.seg], ['robo', 'Luis', 1, null, null]);
+  fallar(g);
+  d = pasoDetalle(g, {}); assert.equal(d.paso, 'cierre'); assert.equal(d.jugador, null); assert.equal(d.resumen.puntos, 0);
+});
+test('E3 pasos: queSigue guiado habla del jugador, el robo y el resumen; sin guiado no cambia', () => {
+  const g = guiada();
+  assert.match(queSigue(g), /Revela las respuestas; juega Los Reyes/);
+  assert.equal(queSigue(g, { guiado: true, seg: 9 }), 'Turno de Ana (Los Reyes): le quedan 9 s; sigue Beto');
+  assert.equal(queSigue(g, { guiado: true }), 'Turno de Ana (Los Reyes); sigue Beto');
+  assert.equal(queSigue(guiada({}, [], []), { guiado: true }), 'Turno de Los Reyes');
+  fallar(g); fallar(g); fallar(g);
+  assert.match(queSigue(g), /Hay robo/);
+  assert.equal(queSigue(g, { guiado: true, seg: 7 }), 'Robo: Luis (Los Pumas) puede robar el banco: le quedan 7 s');
+  acertar(g, 1);
+  assert.equal(queSigue(g, { guiado: true, entreRondas: 'auto', seg: 4 }), 'Los Pumas suman 45 puntos: siguiente ronda en 4 s');
+  assert.equal(queSigue(g, { guiado: true, entreRondas: 'manual' }), 'Los Pumas suman 45 puntos: pasa a la siguiente ronda');
+  assert.equal(queSigue(g), 'Ronda cerrada: pasa a la siguiente ronda');
+  assert.match(queSigue(g, { guiado: true, entreRondas: 'auto', seg: 4, ultima: true }), /^Los Pumas suman 45 puntos: la partida termina/);
+});
+test('E3 compatibilidad: strike, asignar y resolverRobo del anfitrión siguen igual (no avanzan turno)', () => {
+  const g = guiada(); strike(g); assert.equal(quien(g), 'Ana'); strike(g); strike(g);
+  assert.ok(g.enRobo); assert.equal(g.roboJ ?? null, null);
+  assert.equal(jugadorActual(g).jugador, 'Luis', 'aun así propone al que roba');
+  revelar(g, 0); resolverRobo(g, 1); assert.equal(g.familias[1].puntos, 50); assert.equal(g.cierre.equipo, 1);
+});
+
+test('E3 config: modoGuiado por defecto true, se sanea y conserva entreRondas/entreSeg', async () => {
+  const { normalizar, DEFAULTS } = await import('../js/config.js');
+  assert.equal(DEFAULTS.modoGuiado, true); assert.equal(normalizar().modoGuiado, true);
+  assert.equal(normalizar({ modoGuiado: false }).modoGuiado, false);
+  assert.equal(normalizar({ modoGuiado: 'no' }).modoGuiado, true); assert.equal(normalizar({ modoGuiado: 0 }).modoGuiado, true);
+  const c = normalizar({ modoGuiado: false, entreRondas: 'manual', entreSeg: 9 });
+  assert.deepEqual([c.entreRondas, c.entreSeg], ['manual', 9]);
+  assert.deepEqual(normalizar(JSON.parse(JSON.stringify(c))), c);
+});

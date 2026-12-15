@@ -57,6 +57,7 @@ export function nuevaPartida({ familias, mult = 1, multFinal = 1, maxStrikes = M
     }),
     mult, multBase: mult, multFinal, maxStrikes, robo, rondasMax: rondas, objetivo, caraModo: cara, caraNulo, cara: null, final: null,
     ronda: 0, pregunta: null, reveladas: [], banco: 0, strikes: 0, cerrada: true, enRobo: false, turno: 0,
+    turnoJ: null, roboJ: null, ultimoJ: familias.map(() => null), cierre: null,   // juego guiado (E3), ver más abajo
   };
 }
 
@@ -70,6 +71,7 @@ export function iniciarRonda(g, pregunta) {
   g.enRobo = false;
   g.mult = g.rondasMax && g.ronda === g.rondasMax && g.multFinal > 1 ? g.multFinal : g.multBase;
   g.cara = null;
+  g.turnoJ = { equipo: g.turno, pos: 0 }; g.roboJ = null; g.cierre = null;
   const quiereCara = g.caraModo === 'cada' || (g.caraModo === 'primera' && g.ronda === 1);
   if (quiereCara && g.familias.length === 2) iniciarCara(g);   // el cara a cara es entre dos jugadores
   return g;
@@ -90,13 +92,14 @@ export function strike(g) {
 }
 
 export function setMultiplicador(g, mult) { g.mult = mult; }
-export function setTurno(g, i) { if (i >= 0 && i < g.familias.length) g.turno = i; }
+export function setTurno(g, i) { if (i >= 0 && i < g.familias.length) { g.turno = i; g.turnoJ = { equipo: i, pos: 0 }; } }
 
 // Entrega el banco de la ronda (con multiplicador) a una familia y cierra la ronda.
 export function asignar(g, indiceFamilia) {
   if (g.cerrada) return 0;
   const ganado = g.banco * g.mult;
   g.familias[indiceFamilia].puntos += ganado;
+  g.cierre = { equipo: indiceFamilia, puntos: ganado, banco: g.banco, mult: g.mult, motivo: 'manual', ladron: null };   // lo lee resumenRonda
   g.cerrada = true;
   g.enRobo = false;
   g.banco = 0;
@@ -198,6 +201,9 @@ export function decidirCara(g, jugar) {
   const c = g.cara;
   if (!c || c.fase !== 'decide') return false;
   g.turno = jugar ? c.ganador : otroEquipo(c.ganador);
+  // Empieza a responder quien estuvo en el podio por la familia que juega (sin integrantes, la familia misma).
+  g.turnoJ = { equipo: g.turno, pos: g.familias[g.turno].miembros?.length ? (c.par?.[g.turno] ?? 0) : 0 };
+  g.roboJ = null;
   g.cara = null;
   return true;
 }
@@ -238,12 +244,130 @@ export function reiniciarCara(g) {
 export function darControlCara(g, equipo) {
   if (g.cara?.fase !== 'agotado' || (equipo !== 0 && equipo !== 1)) return false;
   g.turno = equipo;
+  g.turnoJ = { equipo, pos: 0 };
+  g.roboJ = null;
   g.cara = null;
   return true;
 }
 
 // Sin cara a cara: el anfitrión elige el turno a mano, como antes.
 export function saltarCara(g) { if (!g.cara) return false; g.cara = null; return true; }
+
+// ---------------------------------------------------------------------------------------------
+// Juego guiado (E3): turnos por integrante, strikes automáticos, robo y cierre de ronda.
+// El turno de quien responde vive en `g.turnoJ = {equipo, pos}` (pos = posición en `ordenMiembros`) y el
+// del que roba en `g.roboJ = {equipo, pos}` (`g.robo` ya es la regla "hay robo" y no se toca). `g.ultimoJ[e]`
+// recuerda el último integrante de cada familia que tuvo turno, para elegir al siguiente que roba.
+// Sin integrantes todo pasa a nivel familia (jugador null, pos 0). Nada de esto se ejecuta solo: el
+// anfitrión (o su reloj) llama a `acertar` / `fallar` / `tiempoAgotado`; `strike` y `asignar` siguen igual.
+// ---------------------------------------------------------------------------------------------
+const tam = (g, e) => Math.max(1, g.familias[e]?.miembros?.length ?? 0);
+const rival = (g, e) => (e + 1) % g.familias.length;
+const hayRonda = g => !!g.pregunta && !g.cerrada && !g.cara;
+const persona = (g, equipo, pos) => {
+  const f = g.familias[equipo], p = pos % tam(g, equipo);
+  return { equipo, familia: f.nombre, jugador: ordenMiembros(f)[p]?.nombre ?? null, posicion: p };
+};
+const turnoNormal = g => (g.turnoJ?.equipo === g.turno ? g.turnoJ : { equipo: g.turno, pos: 0 });
+const marcarUltimo = (g, equipo, pos) => { g.ultimoJ ??= []; g.ultimoJ[equipo] = pos % tam(g, equipo); };
+// Quién roba: la otra familia, su capitán la primera vez y luego el siguiente de su orden.
+const propuestaRobo = g => {
+  const equipo = rival(g, g.turno), ult = g.ultimoJ?.[equipo];
+  return { equipo, pos: ult == null ? 0 : (ult + 1) % tam(g, equipo) };
+};
+
+// Quién responde ahora: {equipo, familia, jugador|null, posicion, robo}, o null si no hay ronda en juego.
+export function jugadorActual(g) {
+  if (!hayRonda(g)) return null;
+  if (g.enRobo) { const r = g.roboJ ?? propuestaRobo(g); return { ...persona(g, r.equipo, r.pos), robo: true }; }
+  const t = turnoNormal(g);
+  return { ...persona(g, t.equipo, t.pos), robo: false };
+}
+// Quien responde después (null en el robo, o si la familia no tiene más de un integrante).
+export function jugadorSiguiente(g) {
+  if (!hayRonda(g) || g.enRobo || tam(g, g.turno) < 2) return null;
+  const t = turnoNormal(g);
+  return persona(g, t.equipo, t.pos + 1);
+}
+// Pasa el turno al siguiente integrante de la familia que juega (da la vuelta). En el robo solo juega uno.
+export function avanzarJugador(g) {
+  if (!hayRonda(g) || g.enRobo) return false;
+  const t = turnoNormal(g);
+  marcarUltimo(g, t.equipo, t.pos);
+  g.turnoJ = { equipo: t.equipo, pos: (t.pos + 1) % tam(g, t.equipo) };
+  return true;
+}
+
+function abrirRobo(g) {
+  const t = turnoNormal(g);
+  marcarUltimo(g, t.equipo, t.pos);
+  g.roboJ = propuestaRobo(g);
+  return g.roboJ;
+}
+// Cierra el banco a favor de `equipo` y anota por qué (lo lee resumenRonda). Devuelve {equipo, puntos}.
+function cerrarCon(g, equipo, motivo, ladron = null) {
+  const puntos = asignar(g, equipo);
+  Object.assign(g.cierre, { motivo, ladron });
+  return { equipo, puntos };
+}
+function cerrarRobo(g, acierto) {
+  const r = g.roboJ ?? abrirRobo(g);
+  marcarUltimo(g, r.equipo, r.pos);
+  return acierto ? cerrarCon(g, r.equipo, 'robo', r.equipo) : cerrarCon(g, g.turno, 'robo-fallido', r.equipo);
+}
+
+// Cierre automático si ya no queda nada por jugar: tablero completo, o tercer strike sin robo.
+// Devuelve {equipo, puntos} (el banco ya se asignó) o null. El robo se resuelve en acertar/fallar.
+export function cerrarRondaAuto(g) {
+  if (!hayRonda(g) || g.enRobo) return null;
+  if (g.reveladas.every(Boolean)) return cerrarCon(g, g.turno, 'completa');
+  if (!g.robo && g.strikes >= g.maxStrikes) return cerrarCon(g, g.turno, 'strikes');
+  return null;
+}
+
+// El anfitrión toca una respuesta del tablero. Devuelve false si no vale; si no, {cierre} (null si la ronda sigue).
+// En el robo, acertar = el que roba se lleva el banco. Si no, suma al banco y pasa el siguiente integrante.
+export function acertar(g, i) {
+  if (!hayRonda(g) || !Number.isInteger(i) || i < 0 || i >= g.reveladas.length || !revelar(g, i)) return false;
+  if (g.enRobo) return { cierre: cerrarRobo(g, true) };
+  const cierre = cerrarRondaAuto(g);
+  if (!cierre) avanzarJugador(g);
+  return { cierre };
+}
+
+// Fallo de quien responde (✗ o tiempo): {strike, robo, cierre}. `cuentaStrike` solo importa con el tiempo agotado.
+function fallo(g, cuentaStrike) {
+  if (!hayRonda(g)) return false;
+  if (g.enRobo) return { strike: false, robo: false, cierre: cerrarRobo(g, false) };   // falla el que roba: el banco no se mueve
+  if (g.strikes >= g.maxStrikes) return { strike: false, robo: false, cierre: cerrarRondaAuto(g) };
+  if (!cuentaStrike) { avanzarJugador(g); return { strike: false, robo: false, cierre: null }; }
+  strike(g);
+  if (g.enRobo) { abrirRobo(g); return { strike: true, robo: true, cierre: null }; }
+  const cierre = cerrarRondaAuto(g);
+  if (!cierre) avanzarJugador(g);
+  return { strike: true, robo: false, cierre };
+}
+export const fallar = g => fallo(g, true);
+// Se acabó el reloj del turno: strike solo si `cuentaStrike` (config `tiempoCuentaStrike`); si no, solo pasa al siguiente.
+export const tiempoAgotado = (g, cuentaStrike = true) => fallo(g, !!cuentaStrike);
+
+// Datos del cartel de fin de ronda, o null si la ronda sigue abierta. `texto` es la frase corta; `detalle` el porqué.
+export function resumenRonda(g) {
+  const c = g.cerrada && g.cierre;
+  if (!c) return null;
+  const f = g.familias[c.equipo], orig = g.familias[g.turno]?.nombre, otra = g.familias[c.ladron]?.nombre ?? '';
+  const detalle = {
+    completa: 'Se descubrió todo el tablero',
+    strikes: `${orig} llegó a ${g.maxStrikes} strikes`,
+    robo: `¡Robo exitoso de ${otra}!`,
+    'robo-fallido': `${otra} no logró robar: el banco se queda con ${orig}`,
+  }[c.motivo] ?? '';
+  return {
+    equipo: c.equipo, familia: f.nombre, color: f.color, puntos: c.puntos, banco: c.banco, mult: c.mult, motivo: c.motivo,
+    texto: `${f.nombre} suman ${c.puntos} ${c.puntos === 1 ? 'punto' : 'puntos'}`, detalle,
+    marcador: g.familias.map(x => ({ nombre: x.nombre, color: x.color, puntos: x.puntos })),
+  };
+}
 
 // ---------------------------------------------------------------------------------------------
 // Ronda final (dinero rápido). La familia ganadora manda 2 jugadores a las mismas preguntas:
@@ -330,6 +454,15 @@ export function pasoActual(g, ui = {}) {
 
 const etiqueta = (jugador, familia) => (jugador ? `${jugador} (${familia})` : familia);
 
+// `pasoActual` más lo que necesita la pantalla del juego guiado: quién responde, quién sigue, segundos y resumen.
+export function pasoDetalle(g, ui = {}) {
+  const paso = pasoActual(g, ui);
+  return {
+    paso, jugador: jugadorActual(g), siguiente: jugadorSiguiente(g),
+    seg: Number.isFinite(ui?.seg) ? ui.seg : null, resumen: paso === 'cierre' ? resumenRonda(g) : null,
+  };
+}
+
 export function queSigue(g, extra = {}) {
   const reloj = Number.isFinite(extra?.seg) ? `: le quedan ${extra.seg} s` : '';
   if (extra?.registro) return 'Registren a los integrantes de cada familia y empiecen la partida';
@@ -361,6 +494,16 @@ export function queSigue(g, extra = {}) {
     }
   }
   if (!g.pregunta) return 'Empieza la primera ronda';
+  if (extra?.guiado) {
+    const j = jugadorActual(g), sig = jugadorSiguiente(g), r = resumenRonda(g);
+    if (j?.robo) return `Robo: ${etiqueta(j.jugador, j.familia)} puede robar el banco${reloj}`;
+    if (j) return `Turno de ${etiqueta(j.jugador, j.familia)}${reloj}${sig ? `; sigue ${sig.jugador}` : ''}`;
+    if (r) {
+      if (extra.ultima) return `${r.texto}: la partida termina`;
+      if (extra.entreRondas === 'manual') return `${r.texto}: pasa a la siguiente ronda`;
+      return `${r.texto}: siguiente ronda${Number.isFinite(extra.seg) ? ` en ${extra.seg} s` : ' en unos segundos'}`;
+    }
+  }
   if (g.enRobo && !g.cerrada) return 'Hay robo: otra familia puede robar el banco';
   if (g.cerrada) return 'Ronda cerrada: pasa a la siguiente ronda';
   return `Revela las respuestas; juega ${g.familias[g.turno]?.nombre ?? ''}`.trim();

@@ -71,3 +71,31 @@ test('canal local: roles y un anfitrión nuevo descubre a los ya conectados', as
     assert.equal(fin.hay, true); assert.deepEqual(fin.roles, ['publica', 'zumbador-0']);
   } finally { [tv, cel, host].forEach(c => c.cerrar()); }
 });
+
+// E3: la instantánea pública del juego guiado
+import { nuevaPartida as nuevaE3, iniciarRonda as rondaE3, acertar as acertarE3, fallar as fallarE3 } from '../js/engine.js';
+import { instantaneaPublica as snapE3 } from '../js/channel.js';
+const partidaE3 = () => rondaE3(nuevaE3({ familias: [{ nombre: 'Los Reyes', miembros: [{ nombre: 'Ana' }, { nombre: 'Beto' }] }, { nombre: 'Los Pumas', miembros: [{ nombre: 'Luis' }] }] }),
+  { titulo: 'q', categoria: 'x', respuestas: [0, 1, 2].map(i => ({ texto: 'secreta' + i, puntos: 30 - i * 10 })) });
+
+test('instantánea pública: jugador en turno, siguiente y turnoJ, sin revelar respuestas ocultas', () => {
+  const g = partidaE3(); acertarE3(g, 0);
+  const s = snapE3(g, { verPregunta: true }).g, j = JSON.stringify(s);
+  assert.deepEqual(s.turnoJ, { equipo: 0, pos: 1 });
+  assert.deepEqual([s.jugador.equipo, s.jugador.familia, s.jugador.jugador, s.jugador.robo, s.jugador.siguiente?.jugador], [0, 'Los Reyes', 'Beto', false, 'Ana']);
+  assert.equal(s.roboJ, null); assert.equal(s.resumen, null);
+  assert.ok(j.includes('secreta0') && !j.includes('secreta1') && !j.includes('secreta2'));
+});
+test('instantánea pública: en el robo muestra a quien roba y al cerrar trae el resumen', () => {
+  const g = partidaE3(); fallarE3(g); fallarE3(g); fallarE3(g);
+  let s = snapE3(g, {}).g;
+  assert.deepEqual(s.roboJ, { equipo: 1, pos: 0 }); assert.deepEqual([s.jugador.jugador, s.jugador.robo, s.jugador.equipo], ['Luis', true, 1]);
+  acertarE3(g, 1);
+  s = snapE3(g, {}).g;
+  assert.equal(s.jugador, null); assert.equal(s.resumen.texto, 'Los Pumas suman 20 puntos'); assert.equal(s.resumen.motivo, 'robo');
+  assert.deepEqual(s.resumen.marcador.map(m => m.puntos), [0, 20]);
+});
+test('instantánea pública: sin pregunta o sin integrantes no rompe', () => {
+  const s = snapE3(nuevaE3({ familias: ['A', 'B'] }), {}).g;
+  assert.equal(s.jugador, null); assert.equal(s.resumen, null); assert.equal(s.turnoJ, null);
+});
