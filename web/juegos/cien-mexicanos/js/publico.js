@@ -10,7 +10,7 @@ const sala = limpiarSala(new URLSearchParams(location.search).get('sala'));
 $('#sala').textContent = sala;
 let canal = null;
 let ui = { donde: 'auto' }, hayAnfitrion = false;
-let estado = null, relojSeg = null;     // último estado recibido y segundos del reloj en curso (para la línea "qué sigue")
+let estado = null, relojSeg = null, entre = null;     // último estado recibido, segundos del reloj en curso y cuenta entre rondas (para la línea "qué sigue")
 
 function ir(id) {
   document.querySelectorAll('.pantalla').forEach(p => p.classList.toggle('activa', p.id === id));
@@ -18,12 +18,14 @@ function ir(id) {
 }
 
 // El estado público no trae la pregunta completa: se arma un `g` mínimo para pasoActual / queSigue / parActual (sin respuestas ocultas).
-const motor = g => ({ ...g, pregunta: g.ronda ? { titulo: g.titulo } : null });
+// `cierre` se rearma desde el resumen público para que resumenRonda / queSigue funcionen igual que en el anfitrión.
+const motor = g => ({ ...g, pregunta: g.ronda ? { titulo: g.titulo } : null, cierre: g.resumen ? { equipo: g.resumen.equipo, puntos: g.resumen.puntos, banco: g.resumen.banco, mult: g.resumen.mult, motivo: g.resumen.motivo, ladron: null } : null });
 function pintarBarra() {
   if (!estado) return;
   const { g, ui: u, fin } = estado, gp = motor(g), registro = !!u?.registro;
   pintarPasos($('#pasos'), pasoActual(gp, { registro, fin }));
-  $('#que-sigue').textContent = queSigue(gp, { seg: relojSeg ?? undefined, registro, fin });
+  const guiado = u?.guiado ? { guiado: true, entreRondas: u.entreRondas, ultima: !!u.ultima } : {};
+  $('#que-sigue').textContent = queSigue(gp, { seg: relojSeg ?? entre?.seg ?? undefined, registro, fin, ...guiado });
 }
 
 // Los navegadores bloquean el audio hasta que el usuario interactúa con la página.
@@ -49,6 +51,7 @@ canal?.alRecibir(m => {
   else if (m.t === 'sfx') reproducir(m);
   else if (m.t === 'confetti') confetti($('#confetti'));
   else if (m.t === 'reloj') relojPintar(m.seg);
+  else if (m.t === 'entre') { entre = m.seg == null ? null : { seg: m.seg, pausa: !!m.pausa }; pintarCuenta(); pintarBarra(); }
   else if (m.t === 'aviso') mostrarAviso(m);
 });
 
@@ -99,6 +102,38 @@ function pintarCara(c, familias, g) {
     decide: `${n(c.ganador)} elige: ¿jugar o pasar?`, nulo,
     agotado: 'Ya pasaron todos: el anfitrión decide quién juega.',
   }[c.fase] ?? '';
+}
+
+// Juego guiado: chip de quién responde (o roba), robo con nombre y resumen de la ronda con su cuenta regresiva.
+const marcadorChips = marcador => marcador.map(m => {
+  const d = document.createElement('span'); d.className = 'chip-marcador'; d.style.setProperty('--c', m.color);
+  d.append(m.nombre + ' ', Object.assign(document.createElement('b'), { textContent: m.puntos }));
+  return d;
+});
+function pintarCuenta() {
+  const c = $('#cierre-pub .cierre-cuenta'), u = estado?.ui;
+  const texto = u?.entreRondas !== 'auto' || !entre ? '' : `${u.ultima ? 'La partida termina' : 'Siguiente ronda'} ${entre.pausa ? `en pausa (${entre.seg} s)` : `en ${entre.seg} s`}`;
+  c.textContent = texto; c.hidden = !texto;
+}
+function pintarGuiado(g, u) {
+  const guiado = !!u?.guiado, j = guiado && !g.cerrada && !g.cara ? g.jugador : null;
+  const chip = $('#turno-pub');
+  chip.hidden = !j;
+  if (j) {
+    chip.style.setProperty('--c', g.familias[j.equipo]?.color ?? '#fff');
+    chip.querySelector('.turno-et').textContent = j.robo ? 'Roba' : 'Turno';
+    chip.querySelector('.turno-nom').textContent = j.jugador ?? j.familia;
+    chip.querySelector('.turno-fam').textContent = j.jugador ? j.familia : '';
+  }
+  if (j?.robo && j.jugador) $('#robo').textContent = `¡Robo para ${j.familia}! Roba ${j.jugador}`;
+  const r = guiado ? g.resumen : null, b = $('#cierre-pub');
+  b.hidden = !r;
+  if (!r) return;
+  b.style.setProperty('--c', r.color);
+  b.querySelector('.cierre-texto').textContent = r.texto;
+  b.querySelector('.cierre-detalle').textContent = r.detalle + (r.mult > 1 ? ` · banco ${r.banco} por x${r.mult}` : '');
+  b.querySelector('.cierre-marcador').replaceChildren(...marcadorChips(r.marcador));
+  pintarCuenta();
 }
 
 function relojPintar(seg) {
@@ -160,6 +195,7 @@ function pintarEspera(g, registro) {
 function pintar(g, nuevaUi, fin) {
   ui = nuevaUi;
   estado = { g, ui: nuevaUi, fin: !!fin };
+  entre = nuevaUi?.entre ?? null;
   pintarBarra();
   aplicarApariencia(ui, true);
   configurarAudio({ volumen: ui.volumen, silencio: ui.silencio });
@@ -175,13 +211,15 @@ function pintar(g, nuevaUi, fin) {
   }
   if (!g.ronda) { pintarEspera(g, !!ui.registro); return ir('espera'); }
   ir('juego');
-  pintarMarcador($('#familias'), g);
+  pintarMarcador($('#familias'), g, { guiado: !!ui.guiado });
   pintarCara(g.cara, g.familias, g);
   $('#ronda').textContent = 'Ronda ' + g.ronda + (g.rondasMax ? ' de ' + g.rondasMax : '') + (g.objetivo ? ` · meta ${g.objetivo}` : '');
   $('#banco').textContent = g.banco;
   $('#mult').textContent = g.mult > 1 ? 'x' + g.mult : '';
   $('#robo').hidden = !g.enRobo;
   $('#robo').textContent = g.familias.length === 2 ? `¡Robo para ${g.familias[1 - g.turno].nombre}!` : '¡Oportunidad de robo!';
+  document.body.dataset.guiado = ui.guiado ? '1' : '0';   // el CSS compacta la TV solo en el juego guiado
+  pintarGuiado(g, ui);
   $('#pregunta').textContent = g.titulo || '';
   pintarTablero($('#tablero'), { ronda: g.ronda, respuestas: g.respuestas, reveladas: g.respuestas.map(r => !!r) });
   pintarStrikes($('#strikes'), g.strikes);

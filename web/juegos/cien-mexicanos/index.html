@@ -36,6 +36,8 @@
       <small>Cada familia anota a sus jugadores y a su capitán (aquí o desde sus celulares) y el cara a cara va por turnos de integrantes. Sin registro, el cara a cara es entre familias.</small>
     </details>
     <details open><summary>Reglas de la ronda</summary>
+      <label class="check"><input type="checkbox" name="modoGuiado"> Juego guiado: relojes, strikes y puntos automáticos</label>
+      <small>El reloj de cada integrante corre solo, tú solo juzgas (tocas la respuesta o marcas el fallo), el tiempo agotado cuenta strike, el robo y el reparto de puntos son automáticos y la siguiente ronda empieza sola. Si lo apagas es el modo libre: todo lo manejas a mano con los botones.</small>
       <div class="fila">
         <label>Strikes por ronda<input name="strikes" type="number" min="1" max="5"></label>
         <label>Segundos del temporizador<input name="segundos" type="number" min="5" max="120"></label>
@@ -64,10 +66,10 @@
       </div>
       <small>0 segundos = sin reloj. "Pasan los siguientes" solo aplica si registraste integrantes; si no, se repiten los zumbadores.</small>
       <div class="fila">
-        <label>Entre rondas<select name="entreRondas"><option value="auto">Automático</option><option value="manual">Manual</option></select></label>
+        <label>Siguiente ronda<select name="entreRondas"><option value="auto">Empieza sola</option><option value="manual">Con tu botón</option></select></label>
         <label>Segundos del resumen<input name="entreSeg" type="number" min="0" max="30"></label>
       </div>
-      <small>Por ahora solo se guarda: lo usará el juego guiado de la siguiente entrega.</small>
+      <small>Solo en el juego guiado: al cerrar la ronda se muestra el resumen con puntos y marcador; con "Empieza sola" la siguiente ronda arranca tras esos segundos (puedes pausar o adelantar), con "Con tu botón" espera a que la inicies tú.</small>
       <label class="check"><input type="checkbox" name="tiempoCuentaStrike"> Si se acaba el tiempo, cuenta como strike</label>
       <div class="fila">
         <label>Multiplicador inicial<select name="mult"><option value="1">x1</option><option value="2">x2</option><option value="3">x3</option></select></label>
@@ -172,6 +174,25 @@
     </div>
     <small>Los celulares también pueden abrir <b>zumbador.html</b> y escribir el código de sala.</small>
     <small>Teclas de zumbador: <b>A</b> = familia 1 · <b>L</b> = familia 2</small>
+  </section>
+  <section id="turno" class="panel ancho turno-panel" hidden>
+    <div class="turno-datos">
+      <h3 id="turno-quien"></h3>
+      <p id="turno-sigue"></p>
+    </div>
+    <div id="turno-reloj" class="reloj en-linea" hidden></div>
+    <div id="turno-acc" class="botones">
+      <button type="button" class="btn rojo grande" id="turno-fallo"></button>
+      <button type="button" class="btn" id="turno-pausa"></button>
+    </div>
+    <small id="turno-ayuda"></small>
+  </section>
+  <section id="cierre" class="panel ancho cierre-panel" hidden>
+    <h3 id="cierre-texto"></h3>
+    <p id="cierre-detalle"></p>
+    <div id="cierre-marcador" class="cierre-marcador"></div>
+    <p id="cierre-cuenta" class="cierre-cuenta"></p>
+    <div id="cierre-acc" class="botones"></div>
   </section>
   <section id="sala-linea" class="panel ancho" hidden>
     <h3>Pantalla pública en otro dispositivo</h3>

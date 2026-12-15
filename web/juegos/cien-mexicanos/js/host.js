@@ -12,7 +12,11 @@ const $ = s => document.querySelector(s);
 const CLAVE_PARTIDA = 'mx_partida';
 let banco = [], cola = null, g = null, config = cargarConfig(), timer = null, segundos = 0, publicoAbierto = false, fin = false;
 let registroAbierto = false;                       // solo mientras está abierta la pantalla de registro se aceptan registros de celulares
-let caraTimer = null, caraSegs = 0, caraClave = '', caraTic = false;   // reloj del cara a cara guiado
+// Reloj del anfitrión (uno solo a la vez): el del cara a cara (tipo 'cara') o el del turno / robo del juego guiado (tipo 'turno').
+let relojT = null, relojSeg = 0, relojClave = '', relojTic = false, relojTipo = '';
+let relojGen = 0, relojPausa = '', relojResume = null;   // relojGen: cada juicio reinicia el reloj; relojPausa: clave en que el anfitrión lo pausó
+// Cuenta regresiva entre rondas (juego guiado, entreRondas 'auto'): entreRonda = ronda cuyo resumen se está contando (-1 = ninguna)
+let entreT = null, entreSeg = 0, entrePausa = false, entreRonda = -1, avanzando = false;
 
 // --- Sala y canal con la pantalla pública (en esta computadora o en otro dispositivo) ---
 let celulares = [false, false];
@@ -87,7 +91,12 @@ $('#reg-copiar-cel').onclick = () => copiar(urlRegistro(), $('#reg-copiar-cel'),
 const urlZumbador = i => new URL(`zumbador.html?sala=${sala}&equipo=${i + 1}`, location.href).href;
 document.querySelectorAll('#cel-enlaces [data-eq]').forEach(b => { b.onclick = () => copiar(urlZumbador(+b.dataset.eq), b, 'el celular de la familia'); });
 
-function ui() { return { tema: config.tema, fuente: config.fuente, volumen: config.volumen, silencio: config.silencio, donde: config.donde, verPregunta: config.verPregunta, registro: registroAbierto, fin }; }
+const entreActiva = () => entreRonda !== -1;
+const esUltima = () => !!g && (G.ultimaRonda(g) || G.objetivoAlcanzado(g));
+function ui() {
+  return { tema: config.tema, fuente: config.fuente, volumen: config.volumen, silencio: config.silencio, donde: config.donde, verPregunta: config.verPregunta, registro: registroAbierto, fin,
+    guiado: config.modoGuiado, entreRondas: config.entreRondas, ultima: esUltima(), entre: entreActiva() ? { seg: entreSeg, pausa: entrePausa } : null };   // la TV decide con esto qué mostrar
+}
 function emitir() {
   if (!g) return;
   const s = instantaneaPublica(g, ui());
@@ -96,11 +105,12 @@ function emitir() {
   pintarBarra();
 }
 // Barra de pasos y línea "qué sigue" (la TV las calcula igual con el mismo estado).
-function segundosVisibles() { return timerFinal ? segFinal : caraTimer ? caraSegs : undefined; }
+function segundosVisibles() { return timerFinal ? segFinal : relojT ? relojSeg : entreActiva() ? entreSeg : undefined; }
+const infoGuiada = () => (config.modoGuiado ? { guiado: true, entreRondas: config.entreRondas, ultima: esUltima() } : {});
 function pintarBarra() {
   if (!g) return;
   pintarPasos($('#pasos'), G.pasoActual(g, { registro: registroAbierto, fin }));
-  $('#que-sigue').textContent = G.queSigue(g, { seg: segundosVisibles(), registro: registroAbierto, fin });
+  $('#que-sigue').textContent = G.queSigue(g, { seg: segundosVisibles(), registro: registroAbierto, fin, ...infoGuiada() });
 }
 function sfx(n, parar = false) {
   const local = config.donde === 'anfitrion' || config.donde === 'ambos' || (config.donde === 'auto' && !publicoAbierto);
@@ -115,7 +125,7 @@ function ir(id) {
   document.querySelectorAll('.pantalla').forEach(p => p.classList.toggle('activa', p.id === id));
   $('#barra').hidden = !['registro', 'juego', 'rfinal', 'final'].includes(id);
   if (id !== 'registro') registroAbierto = false;
-  if (id !== 'juego') detenerRelojCara();          // sin relojes sueltos al salir de la pantalla
+  if (id !== 'juego') { detenerReloj(); detenerEntre(); }          // sin relojes sueltos al salir de la pantalla
 }
 document.addEventListener('click', e => { const t = e.target.closest('[data-ir]'); if (t) ir(t.dataset.ir); });
 
@@ -132,7 +142,7 @@ function escribirForm(c) {
   $('#equipos').replaceChildren(...[0, 1, 2, 3].map(filaEquipo));
   [0, 1, 2, 3].forEach(i => { f['eq' + i].value = c.equipos[i]?.nombre || `Familia ${i + 1}`; f['col' + i].value = c.equipos[i]?.color || G.COLORES[i]; });
   for (const k of ['caraSeg', 'caraNulo', 'entreRondas', 'entreSeg', 'strikes', 'segundos', 'modo', 'rondas', 'objetivo', 'mult', 'multFinal', 'caraACara', 'rondaFinal', 'finalSegJ1', 'finalSegJ2', 'finalMeta', 'finalPremio', 'pantalla', 'volumen', 'donde', 'tema', 'fuente', 'avisoSeg']) f[k].value = c[k];
-  for (const k of ['registro', 'robo', 'tiempoCuentaStrike', 'banco', 'custom', 'verPregunta', 'silencio']) f[k].checked = c[k];
+  for (const k of ['registro', 'modoGuiado', 'robo', 'tiempoCuentaStrike', 'banco', 'custom', 'verPregunta', 'silencio']) f[k].checked = c[k];
   actualizarForm();
 }
 function actualizarForm() {
@@ -146,7 +156,7 @@ function leerForm() {
   const n = +f.nEquipos.value;
   return normalizar({
     equipos: Array.from({ length: n }, (_, i) => ({ nombre: f['eq' + i].value.trim(), color: f['col' + i].value, miembros: config.equipos[i]?.miembros, capitan: config.equipos[i]?.capitan })),   // el registro sobrevive a una nueva partida
-    registro: f.registro.checked, caraSeg: f.caraSeg.value, caraNulo: f.caraNulo.value, entreRondas: f.entreRondas.value, entreSeg: f.entreSeg.value,
+    registro: f.registro.checked, modoGuiado: f.modoGuiado.checked, caraSeg: f.caraSeg.value, caraNulo: f.caraNulo.value, entreRondas: f.entreRondas.value, entreSeg: f.entreSeg.value,
     caraACara: f.caraACara.value, rondaFinal: f.rondaFinal.value, finalSegJ1: f.finalSegJ1.value, finalSegJ2: f.finalSegJ2.value, finalMeta: f.finalMeta.value, finalPremio: f.finalPremio.value, strikes: f.strikes.value, segundos: f.segundos.value, robo: f.robo.checked, tiempoCuentaStrike: f.tiempoCuentaStrike.checked, modo: f.modo.value, rondas: f.rondas.value,
     objetivo: f.objetivo.value, mult: f.mult.value, multFinal: f.multFinal.value,
     banco: f.banco.checked, custom: f.custom.checked,
@@ -333,12 +343,16 @@ $('#btn-empezar').onclick = async () => {
 };
 
 async function siguienteRonda() {
-  detenerTimer();
-  if (G.ultimaRonda(g) || G.objetivoAlcanzado(g)) return terminar();
-  const q = await cola.siguiente();
-  if (!q) { mostrarAviso('No hay preguntas disponibles.'); return ir('config'); }
-  G.iniciarRonda(g, q);
-  render(true);
+  if (avanzando) return;                 // un doble toque (o la cuenta y el botón a la vez) no salta una pregunta
+  avanzando = true;
+  try {
+    detenerTimer(); detenerEntre();
+    if (G.ultimaRonda(g) || G.objetivoAlcanzado(g)) return terminar();
+    const q = await cola.siguiente();
+    if (!q) { mostrarAviso('No hay preguntas disponibles.'); return ir('config'); }
+    G.iniciarRonda(g, q);
+    render(true);
+  } finally { avanzando = false; }
 }
 
 function botonesDar() {
@@ -355,7 +369,7 @@ function botonesDar() {
 }
 
 function render(nuevaPregunta = false) {
-  pintarMarcador($('#familias'), g, { onTurno: i => { G.setTurno(g, i); render(); } });
+  pintarMarcador($('#familias'), g, { onTurno: i => { G.setTurno(g, i); render(); }, guiado: config.modoGuiado });
   botonesDar();
   panelCara();
   const hayRoster = g.familias.some(f => f.miembros?.length);
@@ -372,9 +386,10 @@ function render(nuevaPregunta = false) {
   pintarStrikes($('#strikes'), g.strikes);
   for (const id of ['#btn-x', '#btn-todas', '#btn-timer']) $(id).disabled = g.cerrada || !!g.cara;   // durante el cara a cara solo se usa su panel
   $('#btn-sig').disabled = !g.cerrada;
-  $('#btn-sig').textContent = ultima ? 'Ver resultado' : 'Siguiente';
+  $('#btn-sig').textContent = ultima ? 'Ver resultado' : config.modoGuiado ? 'Siguiente ronda' : 'Siguiente';
+  $('#btn-sig').classList.toggle('pulso', config.modoGuiado && g.cerrada && config.entreRondas === 'manual');   // en manual es el botón principal del resumen
   $('#t-num').textContent = timer ? segundos : config.segundos;
-  sincronizarRelojCara();
+  sincronizarReloj(); sincronizarEntre(); pintarGuiado();
   emitir(); guardarPartida();
 }
 
@@ -394,6 +409,7 @@ function robo(ladron) {
 }
 function revelar(i) {
   if (g.cara) return responder(i);              // en el cara a cara, tocar el tablero = lo que respondió el jugador
+  if (config.modoGuiado) return juzgarAcierto(i);
   if (G.revelar(g, i)) { sfx('correcto'); render(); }
 }
 
@@ -420,44 +436,61 @@ function resolverNulo() {
 function darControl(i) { if (G.darControlCara(g, i)) { sfx('inicio'); render(); } }
 function reiniciarCara() { if (G.reiniciarCara(g)) render(); }
 
-// Reloj del cara a cara: arranca solo al zumbar (y al pasar al segundo turno), suena el tic en los últimos 3 s
-// y al llegar a 0 cuenta como "no está" (G.tiempoAgotadoCara). Se vuelve a sincronizar tras CADA cambio de estado (render).
-function pintarRelojCara() {
-  const r = $('#cara-reloj');
-  r.hidden = !caraTimer;
-  if (caraTimer) { conIcono(r, 'timer', String(caraSegs)); r.classList.toggle('urgente', caraSegs <= 3); }
+// Relojes del anfitrión. Cara a cara: arranca solo al zumbar (y al pasar al segundo turno) y al llegar a 0 cuenta como "no está"
+// (G.tiempoAgotadoCara). Juego guiado: arranca solo para quien responde (o roba) y al llegar a 0 es tiempo agotado (G.tiempoAgotado).
+// En ambos suena el tic en los últimos 3 s y se vuelve a sincronizar tras CADA cambio de estado (render).
+function pintarReloj() {
+  for (const [id, tipo] of [['#cara-reloj', 'cara'], ['#turno-reloj', 'turno']]) {
+    const r = $(id), on = !!relojT && relojTipo === tipo;
+    r.hidden = !on;
+    if (on) { conIcono(r, 'timer', String(relojSeg)); r.classList.toggle('urgente', relojSeg <= 3); }
+  }
+  if (config.modoGuiado && relojT && relojTipo === 'turno') $('#t-num').textContent = relojSeg;
 }
-function detenerRelojCara() {
-  const activo = !!caraTimer || !!caraClave;
-  if (caraTimer) { clearInterval(caraTimer); caraTimer = null; }
-  if (caraTic) { caraTic = false; sfx('timer', true); }
-  caraClave = '';
+function detenerReloj() {
+  const activo = !!relojT || !!relojClave;
+  if (relojT) { clearInterval(relojT); relojT = null; }
+  if (relojTic) { relojTic = false; sfx('timer', true); }
+  relojClave = '';
   if (!activo) return;
   enviar({ t: 'reloj', seg: null });
-  pintarRelojCara();
+  pintarReloj();
 }
-function tictac() { if (caraSegs <= 3 && !caraTic) { caraTic = true; sfx('timer'); } }
-function iniciarRelojCara(clave) {
-  if (caraTimer) clearInterval(caraTimer);
-  if (caraTic) { caraTic = false; sfx('timer', true); }
-  caraClave = clave; caraSegs = config.caraSeg;
-  enviar({ t: 'reloj', seg: caraSegs }); tictac();
-  caraTimer = setInterval(() => {
-    caraSegs--;
-    if (caraSegs > 0) { enviar({ t: 'reloj', seg: caraSegs }); tictac(); pintarRelojCara(); pintarBarra(); return; }
-    detenerRelojCara();
-    if (G.tiempoAgotadoCara(g)) sfx('incorrecto');
-    render();
+function tictac() { if (relojSeg <= 3 && !relojTic) { relojTic = true; sfx('timer'); } }
+function iniciarReloj(tipo, clave, segs, alAgotar) {
+  if (relojT) clearInterval(relojT);
+  if (relojTic) { relojTic = false; sfx('timer', true); }
+  relojTipo = tipo; relojClave = clave; relojSeg = segs;
+  enviar({ t: 'reloj', seg: relojSeg }); tictac();
+  relojT = setInterval(() => {
+    relojSeg--;
+    if (relojSeg > 0) { enviar({ t: 'reloj', seg: relojSeg }); tictac(); pintarReloj(); pintarBarra(); return; }
+    detenerReloj();
+    alAgotar();
   }, 1000);
-  pintarRelojCara();
+  pintarReloj();
 }
-function sincronizarRelojCara() {
-  const c = g?.cara;
-  const responde = c && (c.fase === 'responde1' || c.fase === 'responde2');
-  if (!responde || config.caraSeg <= 0 || !$('#juego').classList.contains('activa')) { if (caraTimer || caraClave) detenerRelojCara(); return; }
-  const clave = `${c.fase}|${c.vistos}|${c.buzz}|${c.intentos.length}`;
-  if (clave !== caraClave) iniciarRelojCara(clave);
+// ¿Qué reloj toca ahora? null = ninguno. La clave cambia con cada turno, juicio o robo: así se reinicia solo cuando debe.
+function relojDeseado() {
+  if (!g || fin || registroAbierto || !$('#juego').classList.contains('activa')) return null;
+  const c = g.cara;
+  if (c) {
+    const responde = c.fase === 'responde1' || c.fase === 'responde2';
+    return responde && config.caraSeg > 0 ? { tipo: 'cara', clave: `${c.fase}|${c.vistos}|${c.buzz}|${c.intentos.length}`, seg: config.caraSeg, alAgotar: agotoCara } : null;
+  }
+  if (!config.modoGuiado || g.cerrada || !g.pregunta) return null;
+  const j = G.jugadorActual(g);
+  return j ? { tipo: 'turno', clave: `t|${g.ronda}|${j.robo ? 1 : 0}|${j.equipo}|${j.posicion}|${g.strikes}|${relojGen}`, seg: config.segundos, alAgotar: agotoTurno } : null;
 }
+function sincronizarReloj() {
+  const d = relojDeseado();
+  if (!d) { if (relojT || relojClave) detenerReloj(); relojPausa = ''; relojResume = null; pintarReloj(); return; }
+  if (d.clave === relojPausa) { if (relojT) detenerReloj(); pintarReloj(); return; }     // pausado por el anfitrión: no arranca solo
+  relojPausa = '';
+  if (d.clave !== relojClave) iniciarReloj(d.tipo, d.clave, relojResume?.clave === d.clave ? relojResume.seg : d.seg, d.alAgotar);
+  relojResume = null;
+}
+function agotoCara() { if (G.tiempoAgotadoCara(g)) sfx('incorrecto'); render(); }
 
 function panelCara() {
   const panel = $('#cara');
@@ -489,7 +522,7 @@ function panelCara() {
     acciones.push(btn('Saltar cara a cara', '', saltarCara));
   }
   $('#cara-estado').textContent = texto;
-  pintarRelojCara();
+  pintarReloj();
   // Celulares como zumbadores (solo con la pantalla pública en otro dispositivo)
   const cel = $('#cara-celulares');
   if (enLinea()) {
@@ -525,7 +558,7 @@ function avisoLocal(texto, ico) {
   clearTimeout(toastT);
   toastT = setTimeout(() => { t.hidden = true; $('#btn-timer').classList.remove('parpadeo'); }, config.avisoSeg * 1000);
 }
-$('#btn-x').onclick = () => hacerStrike();
+$('#btn-x').onclick = () => (config.modoGuiado ? juzgarFallo() : hacerStrike());
 $('#mult').onchange = e => { G.setMultiplicador(g, +e.target.value); render(); };
 $('#btn-todas').onclick = () => { G.revelarTodas(g); render(); };
 $('#btn-sig').onclick = siguienteRonda;
@@ -537,6 +570,10 @@ function detenerTimer() {
   $('#t-num').textContent = config.segundos;
 }
 $('#btn-timer').onclick = () => {
+  if (config.modoGuiado) {         // en el juego guiado el reloj del turno ya corre solo: este botón lo reinicia con todos los segundos
+    if (g && !g.cerrada && !g.cara) { relojPausa = ''; relojResume = null; relojGen++; render(); }
+    return;
+  }
   if (timer) return detenerTimer();
   segundos = config.segundos; sfx('timer');
   enviar({ t: 'reloj', seg: segundos });
@@ -553,8 +590,112 @@ $('#btn-timer').onclick = () => {
   }, 1000);
 };
 
+
+// ---------- Juego guiado (E3) ----------
+// El anfitrión solo juzga: tocar una respuesta del tablero = acertó; "Respuesta incorrecta" (o el botón de strike) = falló; el reloj del turno
+// agotado = tiempo. El motor decide quién sigue, cuándo se abre el robo y cuándo cierra la ronda; aquí se oye, se avisa y se muestra.
+function resultadoJuicio(r) {
+  if (r.cierre) { G.revelarTodas(g); sfx('ganador'); }      // como `dar`: al cerrar se descubre todo el tablero
+  render();
+}
+function juzgarAcierto(i) {
+  const r = G.acertar(g, i);
+  if (!r) return;
+  relojGen++; sfx('correcto');
+  resultadoJuicio(r);
+}
+function juzgarFallo() {
+  const r = G.fallar(g);
+  if (!r) return;
+  relojGen++; sfx('incorrecto');
+  avisar('strike', r.strike ? {} : { n: 1 });                // un fallo del que roba también muestra su ✗ en la TV
+  resultadoJuicio(r);
+}
+function agotoTurno() {
+  if (!g || g.cerrada || g.cara) return render();
+  const r = G.tiempoAgotado(g, config.tiempoCuentaStrike);
+  if (!r) return render();
+  relojGen++; sfx('incorrecto');
+  avisoLocal('¡Se acabó el tiempo!', 'timer');
+  if (r.strike) avisar('strike', { tiempo: true }); else avisar('tiempo');
+  resultadoJuicio(r);
+}
+$('#turno-fallo').onclick = juzgarFallo;
+$('#turno-pausa').onclick = () => {
+  if (relojT) { relojPausa = relojClave; relojResume = { clave: relojClave, seg: relojSeg }; detenerReloj(); }
+  else { relojPausa = ''; }                                  // reanuda con los segundos que le quedaban
+  render();
+};
+
+// Panel del turno (quién responde y quién sigue) y resumen de la ronda con su cuenta regresiva.
+const btnIcono = (ico, txt, clase, fn) => {
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn ' + clase, onclick: fn });
+  b.append(icono(ico), ' ' + txt);
+  return b;
+};
+function pintarGuiado() {
+  const guiado = config.modoGuiado;
+  const j = guiado && !g.cerrada && !g.cara ? G.jugadorActual(g) : null;
+  $('#turno').hidden = !j;
+  if (j) {
+    const quien = etiquetaJugador(j.jugador, j.familia), sig = G.jugadorSiguiente(g);
+    $('#turno-quien').textContent = j.robo ? `Robo: ${quien}` : `Turno de ${quien}`;
+    $('#turno-sigue').textContent = j.robo ? `Si acierta se lleva el banco; si falla o se acaba el tiempo, el banco es de ${g.familias[g.turno].nombre}.` : sig ? `Sigue ${etiquetaJugador(sig.jugador, sig.familia)}` : '';
+    conIcono($('#turno-fallo'), 'x', j.robo ? 'No acertó' : 'Respuesta incorrecta');
+    $('#turno-ayuda').textContent = j.robo ? 'Toca la respuesta en el tablero si acertó; si falla o se acaba el tiempo, la ronda cierra y el banco se queda con quien jugaba.' : 'Toca la respuesta en el tablero si acertó; si falla o se acaba el tiempo es strike y pasa el siguiente.';
+    conIcono($('#turno-pausa'), relojT ? 'pause' : 'play', relojT ? 'Pausar reloj' : 'Seguir');
+  }
+  const r = guiado ? G.resumenRonda(g) : null;
+  $('#cierre').hidden = !r;
+  if (!r) return;
+  $('#cierre').style.setProperty('--c', r.color);
+  $('#cierre-texto').textContent = r.texto;
+  $('#cierre-detalle').textContent = r.detalle + (r.mult > 1 ? ` · banco ${r.banco} por x${r.mult}` : '');
+  $('#cierre-marcador').replaceChildren(...r.marcador.map(m => {
+    const d = document.createElement('span'); d.className = 'chip-marcador'; d.style.setProperty('--c', m.color);
+    d.append(m.nombre + ' ', Object.assign(document.createElement('b'), { textContent: m.puntos }));
+    return d;
+  }));
+  const ultima = esUltima(), auto = config.entreRondas === 'auto';
+  $('#cierre-acc').replaceChildren(...(auto
+    ? [btnIcono(entrePausa ? 'play' : 'pause', entrePausa ? 'Continuar' : 'Pausar', '', alternarEntre), btnIcono('skip-forward', ultima ? 'Ver resultado ya' : 'Siguiente ya', 'grande', siguienteRonda)]
+    : [btnIcono('skip-forward', ultima ? 'Ver resultado' : 'Siguiente ronda', 'grande', siguienteRonda)]));
+  pintarCuentaCierre();
+}
+function pintarCuentaCierre() {
+  const ultima = esUltima(), que = ultima ? 'La partida termina' : 'Siguiente ronda';
+  $('#cierre-cuenta').textContent = config.entreRondas !== 'auto' ? `Cuando estés listo pulsa «${ultima ? 'Ver resultado' : 'Siguiente ronda'}».`
+    : entrePausa ? `${que}: en pausa (faltan ${entreSeg} s)` : entreActiva() ? `${que} en ${entreSeg} s` : '';
+}
+
+function detenerEntre() {
+  const activa = entreActiva();
+  if (entreT) { clearInterval(entreT); entreT = null; }
+  entreSeg = 0; entrePausa = false; entreRonda = -1;
+  if (activa) enviar({ t: 'entre', seg: null });
+}
+function avisarEntre() { enviar({ t: 'entre', seg: entreSeg, pausa: entrePausa }); pintarCuentaCierre(); pintarBarra(); }
+function alternarEntre() {
+  if (!entreActiva()) return;
+  entrePausa = !entrePausa;
+  pintarGuiado(); avisarEntre(); emitir();
+}
+// Al cerrar la ronda (por cualquier camino) arranca la cuenta si la siguiente ronda es automática; con 'manual' el resumen espera al botón.
+function sincronizarEntre() {
+  const cierre = config.modoGuiado && !fin && g && g.cerrada && g.cierre && $('#juego').classList.contains('activa');
+  if (!cierre) { detenerEntre(); return; }
+  if (config.entreRondas !== 'auto' || entreRonda === g.ronda) return;
+  entreRonda = g.ronda; entreSeg = config.entreSeg; entrePausa = false;
+  entreT = setInterval(() => {
+    if (entrePausa) return;
+    entreSeg--;
+    if (entreSeg > 0) return avisarEntre();
+    siguienteRonda();             // mismo camino que el botón (incluido su cara a cara); ella misma detiene la cuenta
+  }, 1000);
+}
+
 function terminar() {
-  detenerTimer();
+  detenerTimer(); detenerReloj(); detenerEntre();
   fin = true;
   const w = G.ganador(g);
   if (w) conIcono($('#ganador'), 'trophy', w.nombre); else $('#ganador').textContent = '¡Empate!';

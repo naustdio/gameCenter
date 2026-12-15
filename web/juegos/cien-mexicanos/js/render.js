@@ -1,6 +1,6 @@
 // Pintado compartido por la vista del anfitrión y la pública. Solo lee el estado `g`.
 import { icono } from '../../../shared/gc.js';
-import { ordenMiembros } from './engine.js';
+import { ordenMiembros, jugadorActual } from './engine.js';
 
 // Barra de pasos: [clave de pasoActual, ícono, texto]. En celular solo el paso actual muestra el texto (ver juego.css).
 export const PASOS = [['registro', 'users', 'Registro'], ['cara', 'bell', 'Cara a cara'], ['juego', 'game-controller', 'Juego'], ['robo', 'hand-grabbing', 'Robo'], ['cierre', 'flag-checkered', 'Cierre'], ['ronda-final', 'trophy', 'Ronda final']];
@@ -45,7 +45,9 @@ export function pintarRoster(el, familias) {
   }));
 }
 
-export function pintarMarcador(el, g, { onTurno = null } = {}) {
+// `guiado`: en el juego guiado se resalta a la familia de quien responde (en el robo, la que roba); si no, la que juega la ronda.
+// La TV trae `g.jugador` ya calculado por el anfitrión; el anfitrión lo calcula aquí.
+export function pintarMarcador(el, g, { onTurno = null, guiado = false } = {}) {
   if (el.children.length !== g.familias.length) {
     el.replaceChildren(...g.familias.map((_, i) => {
       const d = document.createElement('div');
@@ -55,10 +57,12 @@ export function pintarMarcador(el, g, { onTurno = null } = {}) {
       return d;
     }));
   }
+  const quien = guiado ? (g.jugador !== undefined ? g.jugador : jugadorActual(g)) : null;
+  const eqTurno = quien ? quien.equipo : g.turno;
   g.familias.forEach((f, i) => {
     const d = el.children[i];
     d.style.setProperty('--c', f.color);
-    d.classList.toggle('turno', !g.cara && g.turno === i);   // en el cara a cara todavía no hay turno
+    d.classList.toggle('turno', !g.cara && eqTurno === i);   // en el cara a cara todavía no hay turno
     d.classList.toggle('zumbo', g.cara?.buzz === i);
     d.querySelector('.nombre').textContent = f.nombre;
     d.querySelector('.pts').textContent = f.puntos;

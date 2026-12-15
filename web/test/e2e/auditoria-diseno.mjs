@@ -19,7 +19,7 @@ function auditarEnPagina(movil) {
   const visible = e => { const d = e.closest('details'); if (d && !d.open && !(e.tagName === 'SUMMARY' && e.parentElement === d)) return false;   // lo que está dentro de un <details> cerrado no se ve
     const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 1 && r.height > 1 && c.visibility !== 'hidden' && c.display !== 'none' && +c.opacity > 0.05; };
   if (document.documentElement.scrollWidth > vw + 1) out.push(`DESBORDE horizontal de página: ${document.documentElement.scrollWidth}px > ${vw}px`);
-  const sel = 'button, a.btn, input:not([type=checkbox]):not([type=radio]):not([hidden]), select, textarea, .tarjeta, .panel, h1, h2, h3, .familia, .banco, .cara-pub, .chip, .toast, .robo, .strikes, .centro, .zmsg, .aviso-pantalla, .reloj, .rf-reloj, #activar, .pregunta, .rf-cab, .rf-totales, .rf-msg, .juego-card, .zumbador-btn, summary, fieldset, .reg-fam, .roster-fam, .paso, .que-sigue, .zquien, .enlace-sin, .reg-fila';
+  const sel = 'button, a.btn, input:not([type=checkbox]):not([type=radio]):not([hidden]), select, textarea, .tarjeta, .panel, h1, h2, h3, .familia, .banco, .cara-pub, .chip, .toast, .robo, .strikes, .centro, .zmsg, .aviso-pantalla, .reloj, .rf-reloj, #activar, .pregunta, .rf-cab, .rf-totales, .rf-msg, .juego-card, .zumbador-btn, summary, fieldset, .reg-fam, .roster-fam, .paso, .que-sigue, .zquien, .enlace-sin, .reg-fila, .turno-chip, .cierre-pub, .turno-panel, .cierre-panel, .chip-marcador, .cierre-cuenta';
   const els = [...document.querySelectorAll(sel)].filter(visible).filter(e => !e.closest('.tablero li') && !e.closest('#confetti') && !e.closest('.aviso-pantalla'));   // el aviso a pantalla completa se encima por diseño
   for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
     const a = els[i], b = els[j];
@@ -192,6 +192,52 @@ for (const vp of VPS) {
     await host.waitForFunction(() => document.querySelector('#cara-estado').textContent.includes('ya pasaron todos'), null, { timeout: 5000 });
     await marcar(host, vp, 'host-cara-agotado', { completa: false }); await marcar(tv, { ...vp, movil: false }, 'tv-cara-agotado');
     await ch.close(); await ct.close(); await cc.close();
+  });
+
+  // ---- 5. Juego guiado (entrega 3): turno con reloj, robo con quien roba y resumen de la ronda con cuenta regresiva; anfitrión + TV
+  await intentar(`${vp.nombre}: juego guiado`, async () => {
+    const ch = await ctx(), ct = await browser.newContext({ viewport: vp.tv, hasTouch: vp.movil });
+    const host = await ch.newPage(), tv = await ct.newPage();
+    host.on('dialog', d => d.accept());
+    await host.goto(`${JUEGO}/`); await host.click('#menu [data-ir="config"]');
+    await host.waitForFunction(() => document.querySelector('#n-banco').textContent.includes('·'));
+    await host.fill('input[name=caraSeg]', '30'); await host.fill('input[name=segundos]', '60'); await host.fill('input[name=entreSeg]', '30'); await host.fill('input[name=rondas]', '3');
+    await host.selectOption('select[name=pantalla]', 'linea');
+    await host.click('#form-config button[type=submit]'); await host.waitForSelector('#registro.activa'); await host.waitForSelector('#reg-codigo');
+    const codigo = (await host.textContent('#reg-codigo')).trim();
+    await tv.goto(`${JUEGO}/publico.html?sala=${codigo}`); await tv.waitForSelector('#roster:not([hidden])', { timeout: 15000 });
+    const agregar = async (i, n) => { const inp = host.locator(`.reg-fam[data-fam="${i}"] .reg-add input`); await inp.fill(n); await inp.press('Enter'); };
+    await agregar(0, 'Ana'); await agregar(0, 'Beto'); await agregar(1, 'Luis'); await agregar(1, 'Carla');
+    await host.click('#btn-empezar'); await host.waitForSelector('#cara:not([hidden])');
+    await host.keyboard.press('a'); await host.waitForFunction(() => document.querySelector('#cara-estado').textContent.includes('Responde Ana'));
+    await host.click('#tablero li:nth-child(1)'); await host.waitForFunction(() => document.querySelector('#cara-estado').textContent.includes('gana el control'));
+    await host.click('#cara-acc button:has-text("Jugar")'); await host.waitForSelector('#turno:not([hidden])'); await tv.waitForSelector('#turno-pub:not([hidden])');
+    await marcar(host, vp, 'host-guiado-turno'); await marcar(tv, { ...vp, movil: false }, 'tv-guiado-turno-con-reloj');
+    await host.click('#tablero li:nth-child(2)'); await host.waitForFunction(() => document.querySelector('#turno-quien').textContent.includes('Beto'));
+    await marcar(host, vp, 'host-guiado-siguiente-integrante', { completa: false });
+    await host.click('#turno-pausa'); await marcar(host, vp, 'host-guiado-reloj-en-pausa', { completa: false }); await host.click('#turno-pausa');
+    for (let k = 0; k < 3; k++) await host.click('#turno-fallo');
+    await host.waitForFunction(() => document.querySelector('#turno-quien').textContent.includes('Robo: Luis')); await tv.waitForSelector('#aviso', { state: 'hidden', timeout: 8000 }); await tv.waitForSelector('#robo:not([hidden])');
+    await marcar(host, vp, 'host-guiado-robo'); await marcar(tv, { ...vp, movil: false }, 'tv-guiado-robo');
+    await host.click('#tablero li:nth-child(3)'); await host.waitForSelector('#cierre:not([hidden])'); await tv.waitForSelector('#cierre-pub:not([hidden])');
+    await marcar(host, vp, 'host-guiado-resumen-cuenta'); await marcar(tv, { ...vp, movil: false }, 'tv-guiado-resumen-cuenta');
+    await host.click('#cierre-acc button:has-text("Pausar")'); await marcar(host, vp, 'host-guiado-resumen-pausa', { completa: false });
+    await ch.close(); await ct.close();
+  });
+
+  // ---- 6. Juego guiado con la siguiente ronda manual: el resumen espera el botón principal
+  await intentar(`${vp.nombre}: juego guiado manual`, async () => {
+    const ch = await ctx();
+    const host = await ch.newPage();
+    host.on('dialog', d => d.accept());
+    await host.goto(`${JUEGO}/`); await host.click('#menu [data-ir="config"]');
+    await host.waitForFunction(() => document.querySelector('#n-banco').textContent.includes('·'));
+    await host.uncheck('input[name=registro]'); await host.selectOption('select[name=caraACara]', 'no'); await host.selectOption('select[name=entreRondas]', 'manual'); await host.fill('input[name=segundos]', '60');
+    await host.click('#form-config button[type=submit]'); await host.waitForSelector('#turno:not([hidden])');
+    await marcar(host, vp, 'host-guiado-sin-integrantes');
+    await host.click('#btn-todas'); await host.click('#dar button:has-text("Dar a Familia 1")'); await host.waitForSelector('#cierre:not([hidden])');
+    await marcar(host, vp, 'host-guiado-resumen-manual');
+    await ch.close();
   });
 }
 await browser.close();
