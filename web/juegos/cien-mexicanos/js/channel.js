@@ -95,9 +95,9 @@ function instantaneaFinal(g) {
 export function instantaneaPublica(g, ui) {
   return {
     g: {
-      familias: g.familias, turno: g.turno, ronda: g.ronda, rondasMax: g.rondasMax, objetivo: g.objetivo,
+      familias: g.familias.map(f => ({ nombre: f.nombre, color: f.color, puntos: f.puntos, miembros: f.miembros ?? [], capitan: f.capitan ?? 0 })), turno: g.turno, ronda: g.ronda, rondasMax: g.rondasMax, objetivo: g.objetivo,
       final: instantaneaFinal(g),
-      cara: g.cara ? { fase: g.cara.fase, buzz: g.cara.buzz, ganador: g.cara.ganador, intentos: g.cara.intentos } : null,
+      cara: g.cara ? { fase: g.cara.fase, buzz: g.cara.buzz, ganador: g.cara.ganador, intentos: g.cara.intentos, par: g.cara.par ?? [0, 0], agotado: !!g.cara.agotado } : null,
       banco: g.banco, mult: g.mult, strikes: g.strikes, maxStrikes: g.maxStrikes, enRobo: g.enRobo, cerrada: g.cerrada,
       titulo: ui.verPregunta && g.pregunta ? g.pregunta.titulo : '',
       respuestas: g.pregunta ? g.pregunta.respuestas.map((r, i) => g.reveladas[i] ? { texto: r.texto, puntos: r.puntos } : null) : [],

@@ -217,3 +217,171 @@ test('ronda final: totales, meta y revelar solo al cierre', () => {
   assert.equal(totalesFinal(h.final).total, 225); assert.ok(!totalesFinal(h.final).gano);
 });
 test('ronda final: saltarla la cancela', () => { const g = nuevaFinal(); assert.ok(saltarFinal(g)); assert.equal(g.final, null); assert.ok(!saltarFinal(g)); });
+
+// ---------- E2: integrantes, par del cara a cara, pasos y "qué sigue" ----------
+import { ordenMiembros, agregarMiembro, quitarMiembro, ponerCapitan, siguientePar, tiempoAgotadoCara, reiniciarCara, darControlCara, resolverNulo, quienResponde, pasoActual, queSigue, MAX_MIEMBROS, MAX_NOMBRE } from '../js/engine.js';
+const eq = (nombre, miembros = [], capitan = 0) => ({ nombre, miembros: miembros.map(n => ({ nombre: n })), capitan });
+const conMiembros = (a = ['Ana', 'Beto', 'Caro'], b = ['Luis', 'Mara'], extra = {}) =>
+  iniciarRonda(nuevaPartida({ familias: [eq('F1', a), eq('F2', b)], cara: 'cada', ...extra }), mk('q'));
+const nulo = g => { zumbar(g, 0); responderCara(g, null); responderCara(g, null); };
+
+test('sin integrantes todo queda como antes: miembros vacíos, capitán 0 y par [0,0]', () => {
+  const g = conCara();
+  assert.deepEqual(g.familias[0].miembros, []); assert.equal(g.familias[0].capitan, 0);
+  assert.deepEqual(g.cara.par, [0, 0]); assert.equal(g.cara.agotado, false);
+  assert.deepEqual(ordenMiembros(g.familias[0]), []);
+  assert.equal(quienResponde(g), null);
+  zumbar(g, 0); responderCara(g, null); responderCara(g, null);
+  assert.equal(g.cara.fase, 'nulo'); assert.ok(repetirCara(g)); assert.equal(g.cara.fase, 'abierto');
+});
+test('nuevaPartida copia y limpia integrantes; el capitán queda en rango', () => {
+  const g = nuevaPartida({ familias: [{ nombre: 'A', miembros: [{ nombre: '  Ana  ' }, { nombre: '' }, 'Beto'], capitan: 9 }, 'B'] });
+  assert.deepEqual(g.familias[0].miembros, [{ nombre: 'Ana' }, { nombre: 'Beto' }]);
+  assert.equal(g.familias[0].capitan, 0); assert.deepEqual(g.familias[1].miembros, []);
+});
+test('ordenMiembros: el capitán va primero y el resto en orden de registro', () => {
+  const f = eq('F', ['Ana', 'Beto', 'Caro', 'Dani'], 2);
+  assert.deepEqual(ordenMiembros(f).map(m => m.nombre), ['Caro', 'Ana', 'Beto', 'Dani']);
+  assert.deepEqual(ordenMiembros(f).map(m => m.indice), [2, 0, 1, 3]);
+});
+test('agregarMiembro / quitarMiembro / ponerCapitan mantienen el capitán consistente', () => {
+  const f = { nombre: 'F' };
+  assert.ok(agregarMiembro(f, '  Ana  ')); assert.ok(agregarMiembro(f, 'Beto')); assert.ok(agregarMiembro(f, 'Caro'));
+  assert.deepEqual(f.miembros.map(m => m.nombre), ['Ana', 'Beto', 'Caro']); assert.equal(f.capitan, 0);
+  assert.ok(!agregarMiembro(f, '   ')); assert.ok(!agregarMiembro(f, null));
+  assert.ok(ponerCapitan(f, 2)); assert.equal(f.capitan, 2); assert.ok(!ponerCapitan(f, 3)); assert.ok(!ponerCapitan(f, -1)); assert.equal(f.capitan, 2);
+  assert.ok(quitarMiembro(f, 0)); assert.equal(f.capitan, 1, 'sigue siendo Caro');
+  assert.equal(f.miembros[f.capitan].nombre, 'Caro');
+  assert.ok(quitarMiembro(f, 1)); assert.equal(f.capitan, 0); assert.equal(f.miembros[0].nombre, 'Beto', 'si se quita al capitán, el primero lo releva');
+  assert.ok(!quitarMiembro(f, 5)); assert.ok(quitarMiembro(f, 0)); assert.equal(f.capitan, 0); assert.deepEqual(f.miembros, []);
+});
+test('agregarMiembro recorta el nombre y respeta el máximo de integrantes', () => {
+  const f = { nombre: 'F' };
+  agregarMiembro(f, 'x'.repeat(100)); assert.equal(f.miembros[0].nombre.length, MAX_NOMBRE);
+  for (let i = 0; i < 20; i++) agregarMiembro(f, 'n' + i);
+  assert.equal(f.miembros.length, MAX_MIEMBROS); assert.ok(!agregarMiembro(f, 'más'));
+});
+test('cara a cara con integrantes: empieza con los capitanes y quienResponde lo refleja', () => {
+  const g = conMiembros([ 'Ana', 'Beto' ], ['Luis', 'Mara']); g.familias[0].capitan = 1; g.familias[1].capitan = 0;
+  iniciarRonda(g, mk('r'));
+  assert.deepEqual(g.cara.par, [0, 0]);
+  zumbar(g, 0);
+  assert.deepEqual(quienResponde(g), { equipo: 0, familia: 'F1', jugador: 'Beto', posicion: 0 });
+  responderCara(g, null);
+  assert.deepEqual(quienResponde(g), { equipo: 1, familia: 'F2', jugador: 'Luis', posicion: 0 });
+});
+test('nulo con integrantes: siguientePar avanza ambos y conserva el banco', () => {
+  const g = conMiembros(); revelar(g, 0); nulo(g); assert.equal(g.cara.fase, 'nulo');
+  assert.equal(siguientePar(g), true);
+  assert.deepEqual(g.cara.par, [1, 1]); assert.equal(g.cara.fase, 'abierto'); assert.equal(g.cara.buzz, null); assert.deepEqual(g.cara.intentos, []);
+  assert.equal(g.banco, 50);
+  nulo(g); assert.equal(siguientePar(g), true); assert.deepEqual(g.cara.par, [2, 0], 'la lista corta da la vuelta');
+});
+test('siguientePar solo vale tras nulo y con integrantes', () => {
+  const g = conMiembros(); assert.equal(siguientePar(g), false);
+  assert.equal(siguientePar(conCara()), false);
+  assert.equal(siguientePar(nuevaPartida({ familias: ['A', 'B'] })), false);
+});
+test('agotado: cuando ambas listas ya pasaron completas el anfitrión decide', () => {
+  const g = conMiembros(['Ana', 'Beto'], ['Luis', 'Mara']);
+  nulo(g); assert.equal(siguientePar(g), true); assert.deepEqual(g.cara.par, [1, 1]);
+  nulo(g); assert.equal(siguientePar(g), false); assert.equal(g.cara.fase, 'agotado'); assert.equal(g.cara.agotado, true);
+  assert.ok(!zumbar(g, 0), 'no se puede zumbar en agotado'); assert.ok(!repetirCara(g), 'agotado se resuelve con reiniciarCara o dando el control');
+});
+test('agotado: dar el control a una familia cierra el cara a cara con ese turno', () => {
+  const g = conMiembros(['Ana'], ['Luis']); nulo(g); assert.equal(siguientePar(g), false);
+  assert.ok(darControlCara(g, 1)); assert.equal(g.turno, 1); assert.equal(g.cara, null);
+  assert.ok(!darControlCara(g, 1));
+});
+test('agotado: reiniciarCara vuelve a empezar con los capitanes y conserva el banco', () => {
+  const g = conMiembros(['Ana'], ['Luis']); revelar(g, 1); nulo(g); siguientePar(g);
+  assert.ok(reiniciarCara(g)); assert.equal(g.cara.fase, 'abierto'); assert.deepEqual(g.cara.par, [0, 0]); assert.equal(g.cara.agotado, false); assert.equal(g.banco, 45);
+  nulo(g); assert.equal(siguientePar(g), false, 'vuelve a agotarse al terminar de nuevo');
+  assert.ok(!reiniciarCara(nuevaPartida({ familias: ['A', 'B'] })));
+});
+test('listas de distinto tamaño: se agota cuando la más larga terminó', () => {
+  const g = conMiembros(['A1'], ['B1', 'B2', 'B3']);
+  nulo(g); assert.equal(siguientePar(g), true); assert.deepEqual(g.cara.par, [0, 1]);
+  nulo(g); assert.equal(siguientePar(g), true); assert.deepEqual(g.cara.par, [0, 2]);
+  nulo(g); assert.equal(siguientePar(g), false);
+});
+test('repetir (caraNulo) conserva el par; resolverNulo aplica la regla configurada', () => {
+  let g = conMiembros(['Ana', 'Beto'], ['Luis', 'Mara'], { caraNulo: 'repetir' }); nulo(g);
+  assert.equal(resolverNulo(g), 'repetir'); assert.equal(g.cara.fase, 'abierto'); assert.deepEqual(g.cara.par, [0, 0]);
+  g = conMiembros(['Ana', 'Beto'], ['Luis', 'Mara'], { caraNulo: 'siguiente' }); nulo(g);
+  assert.equal(resolverNulo(g), 'siguiente'); assert.deepEqual(g.cara.par, [1, 1]);
+  nulo(g); assert.equal(resolverNulo(g), 'agotado'); assert.equal(g.cara.fase, 'agotado');
+  g = conCara(); nulo(g); assert.equal(resolverNulo(g), 'repetir', 'sin integrantes se repite como antes');
+  assert.equal(resolverNulo(g), false, 'ya no está en nulo');
+});
+test('repetirCara con integrantes mantiene el mismo par', () => {
+  const g = conMiembros(); nulo(g); siguientePar(g); nulo(g); assert.ok(repetirCara(g)); assert.deepEqual(g.cara.par, [1, 1]);
+});
+test('tiempoAgotadoCara equivale a "no está" del que responde', () => {
+  const g = conMiembros(); assert.ok(!tiempoAgotadoCara(g), 'nadie ha zumbado');
+  zumbar(g, 1); assert.ok(tiempoAgotadoCara(g));
+  assert.equal(g.cara.intentos[0].rango, null); assert.equal(g.cara.fase, 'responde2');
+  assert.ok(tiempoAgotadoCara(g)); assert.equal(g.cara.fase, 'nulo');
+});
+test('pasoActual: registro, cara, juego, robo, cierre, ronda final y final', () => {
+  const g = nuevaPartida({ familias: ['A', 'B'], cara: 'cada' });
+  assert.equal(pasoActual(g, { registro: true }), 'registro');
+  iniciarRonda(g, mk('q')); assert.equal(pasoActual(g, {}), 'cara'); assert.equal(pasoActual(g), 'cara');
+  assert.equal(pasoActual(g, { registro: true }), 'registro');
+  saltarCara(g); assert.equal(pasoActual(g, {}), 'juego');
+  strike(g); strike(g); strike(g); assert.equal(pasoActual(g, {}), 'robo');
+  resolverRobo(g, 0); assert.equal(pasoActual(g, {}), 'cierre');
+  assert.equal(pasoActual(g, { fin: true }), 'final');
+  iniciarFinal(g, [mk('f')], {}); assert.equal(pasoActual(g, { fin: true }), 'ronda-final');
+  assert.equal(pasoActual(nuevaPartida({ familias: ['A', 'B'] }), {}), 'juego', 'antes de la primera pregunta');
+});
+test('queSigue: texto corto por fase del cara a cara', () => {
+  const g = conMiembros(['Ana', 'Beto'], ['Luis', 'Mara']);
+  assert.match(queSigue(g), /zumbido/i);
+  zumbar(g, 0);
+  assert.equal(queSigue(g, { seg: 5 }), 'Responde Ana (F1): le quedan 5 s');
+  assert.equal(queSigue(g), 'Responde Ana (F1)');
+  responderCara(g, null); assert.match(queSigue(g, { seg: 3 }), /Responde Luis \(F2\): le quedan 3 s/);
+  responderCara(g, null); assert.match(queSigue(g), /nadie acertó/i); assert.match(queSigue(g), /Beto/); assert.match(queSigue(g), /Mara/);
+  siguientePar(g); nulo(g); siguientePar(g); assert.match(queSigue(g), /agotado|todos pasaron/i);
+});
+test('queSigue: sin integrantes habla de la familia; decide, juego, robo, cierre, final', () => {
+  const g = conCara(); zumbar(g, 1);
+  assert.equal(queSigue(g, { seg: 4 }), 'Responde B: le quedan 4 s');
+  responderCara(g, 0); assert.match(queSigue(g), /B/); assert.match(queSigue(g), /jugar o pasar/i);
+  decidirCara(g, true); assert.match(queSigue(g), /revela|respuesta/i);
+  strike(g); strike(g); strike(g); assert.match(queSigue(g), /robo/i);
+  resolverRobo(g, 0); assert.match(queSigue(g), /siguiente ronda|ronda/i);
+  assert.match(queSigue(g, { fin: true }), /terminó|ganador|final/i);
+  assert.match(queSigue(nuevaPartida({ familias: ['A', 'B'] }), { registro: true }), /registr/i);
+});
+test('normalizar: campos nuevos con límites y valores por defecto', async () => {
+  const { normalizar } = await import('../js/config.js');
+  const d = normalizar();
+  assert.equal(d.registro, true); assert.equal(d.caraSeg, 5); assert.equal(d.caraNulo, 'siguiente'); assert.equal(d.entreRondas, 'auto'); assert.equal(d.entreSeg, 5);
+  assert.equal(normalizar({ registro: false }).registro, false);
+  assert.equal(normalizar({ caraSeg: 99 }).caraSeg, 30); assert.equal(normalizar({ caraSeg: -3 }).caraSeg, 0); assert.equal(normalizar({ caraSeg: 'x' }).caraSeg, 5); assert.equal(normalizar({ caraSeg: 0 }).caraSeg, 0);
+  assert.equal(normalizar({ entreSeg: 99 }).entreSeg, 30); assert.equal(normalizar({ entreSeg: -1 }).entreSeg, 0);
+  assert.equal(normalizar({ caraNulo: 'repetir' }).caraNulo, 'repetir'); assert.equal(normalizar({ caraNulo: 'x' }).caraNulo, 'siguiente');
+  assert.equal(normalizar({ entreRondas: 'manual' }).entreRondas, 'manual'); assert.equal(normalizar({ entreRondas: 'x' }).entreRondas, 'auto');
+});
+test('normalizar: integrantes y capitán de cada familia se limpian', async () => {
+  const { normalizar } = await import('../js/config.js');
+  assert.deepEqual(normalizar().equipos.map(e => [e.miembros, e.capitan]), [[[], 0], [[], 0]]);
+  const c = normalizar({ equipos: [
+    { nombre: 'A', miembros: [{ nombre: '  Ana ' }, { nombre: '' }, { nombre: 'y'.repeat(60) }, 'Caro', null, 7], capitan: 1 },
+    { nombre: 'B', miembros: Array.from({ length: 30 }, (_, i) => ({ nombre: 'n' + i })), capitan: 99 },
+    { nombre: 'C', miembros: 'no', capitan: 'x' },
+  ] });
+  assert.deepEqual(c.equipos[0].miembros.map(m => m.nombre), ['Ana', 'y'.repeat(MAX_NOMBRE), 'Caro']); assert.equal(c.equipos[0].capitan, 1);
+  assert.equal(c.equipos[1].miembros.length, MAX_MIEMBROS); assert.equal(c.equipos[1].capitan, 0);
+  assert.deepEqual(c.equipos[2].miembros, []); assert.equal(c.equipos[2].capitan, 0);
+  assert.deepEqual(normalizar(JSON.parse(JSON.stringify(c))), c, 'idempotente');
+});
+test('la instantánea pública expone integrantes, capitán y par sin filtrar nada oculto', () => {
+  const g = conMiembros(); g.familias[0].capitan = 2; zumbar(g, 0);
+  const s = instantaneaPublica(g, { verPregunta: false }); const j = JSON.stringify(s);
+  assert.deepEqual(s.g.familias[0].miembros, [{ nombre: 'Ana' }, { nombre: 'Beto' }, { nombre: 'Caro' }]); assert.equal(s.g.familias[0].capitan, 2);
+  assert.deepEqual(s.g.cara.par, [0, 0]); assert.equal(s.g.cara.agotado, false);
+  assert.ok(!j.includes('r0') && !j.includes('r4'));
+});

@@ -2,11 +2,60 @@
 
 export const MAX_STRIKES = 3;
 export const COLORES = ['#e63946', '#2a9d8f', '#f4a261', '#8d6bd1'];
+export const MAX_MIEMBROS = 12, MAX_NOMBRE = 24;
 
-export function nuevaPartida({ familias, mult = 1, multFinal = 1, maxStrikes = MAX_STRIKES, robo = true, rondas = 0, objetivo = 0, cara = 'no' }) {
+// ---------------------------------------------------------------------------------------------
+// Integrantes de una familia: `miembros: [{nombre}]` y `capitan` (índice en `miembros`, por defecto 0).
+// Sin integrantes todo funciona a nivel de familia, como antes.
+// ---------------------------------------------------------------------------------------------
+export const limpiarNombre = n => String(n ?? '').trim().slice(0, MAX_NOMBRE);
+
+// Acepta {nombre} o texto suelto; descarta vacíos y recorta al máximo.
+export function limpiarMiembros(lista) {
+  if (!Array.isArray(lista)) return [];
+  return lista.map(m => limpiarNombre(typeof m === 'string' ? m : m?.nombre)).filter(Boolean).slice(0, MAX_MIEMBROS).map(nombre => ({ nombre }));
+}
+export function limpiarCapitan(capitan, total) {
+  const n = Math.round(Number(capitan));
+  return Number.isFinite(n) && n >= 0 && n < total ? n : 0;
+}
+
+// Orden de turnos: el capitán primero y luego los demás en orden de registro. `indice` = posición en `miembros`.
+export function ordenMiembros(f) {
+  const lista = (f?.miembros ?? []).map((m, indice) => ({ nombre: m.nombre, indice }));
+  const cap = limpiarCapitan(f?.capitan, lista.length);
+  return lista.length ? [lista[cap], ...lista.filter(m => m.indice !== cap)] : [];
+}
+
+export function agregarMiembro(f, nombre) {
+  const n = limpiarNombre(nombre);
+  f.miembros ??= [];
+  if (!n || f.miembros.length >= MAX_MIEMBROS) return false;
+  f.miembros.push({ nombre: n });
+  f.capitan = limpiarCapitan(f.capitan, f.miembros.length);
+  return true;
+}
+// Quitar al capitán deja de capitán al primero de la lista; quitar a otro conserva al mismo capitán.
+export function quitarMiembro(f, i) {
+  if (!Number.isInteger(i) || !f.miembros || i < 0 || i >= f.miembros.length) return false;
+  const cap = limpiarCapitan(f.capitan, f.miembros.length);
+  f.miembros.splice(i, 1);
+  f.capitan = i === cap ? 0 : i < cap ? cap - 1 : cap;
+  return true;
+}
+export function ponerCapitan(f, i) {
+  if (!Number.isInteger(i) || !f.miembros || i < 0 || i >= f.miembros.length) return false;
+  f.capitan = i;
+  return true;
+}
+
+export function nuevaPartida({ familias, mult = 1, multFinal = 1, maxStrikes = MAX_STRIKES, robo = true, rondas = 0, objetivo = 0, cara = 'no', caraNulo = 'siguiente' }) {
   return {
-    familias: familias.map((f, i) => ({ nombre: f.nombre ?? f, color: f.color ?? COLORES[i % COLORES.length], puntos: 0 })),
-    mult, multBase: mult, multFinal, maxStrikes, robo, rondasMax: rondas, objetivo, caraModo: cara, cara: null, final: null,
+    familias: familias.map((f, i) => {
+      const miembros = limpiarMiembros(f.miembros);
+      return { nombre: f.nombre ?? f, color: f.color ?? COLORES[i % COLORES.length], puntos: 0, miembros, capitan: limpiarCapitan(f.capitan, miembros.length) };
+    }),
+    mult, multBase: mult, multFinal, maxStrikes, robo, rondasMax: rondas, objetivo, caraModo: cara, caraNulo, cara: null, final: null,
     ronda: 0, pregunta: null, reveladas: [], banco: 0, strikes: 0, cerrada: true, enRobo: false, turno: 0,
   };
 }
@@ -76,13 +125,41 @@ export function ganador(g) {
 // Cara a cara (2 familias). Un jugador de cada familia zumba; el primero responde; si da la
 // respuesta #1 gana el control al instante, si no responde el otro. Gana la respuesta más popular
 // (menor índice) y esa familia decide jugar o pasar. Fases: abierto → responde1 → (responde2) →
-// decide → (se cierra) · o nulo si nadie acierta.
+// decide → (se cierra) · o nulo si nadie acierta · o agotado (ya pasaron todos los integrantes).
+// Con integrantes, `par` = [i0, i1] es la posición en `ordenMiembros` de quien está en el podio por
+// familia (empieza en [0,0] = los capitanes) y `vistos` cuántos pares ya pasaron.
 // ---------------------------------------------------------------------------------------------
 export const otroEquipo = e => 1 - e;
 
-export function iniciarCara(g) {
-  g.cara = { fase: 'abierto', buzz: null, intentos: [], ganador: null };
+function abrirCara(g, par = [0, 0], vistos = 0) {
+  g.cara = { fase: 'abierto', buzz: null, intentos: [], ganador: null, par, vistos, agotado: false };
   return g;
+}
+export function iniciarCara(g) { return abrirCara(g); }
+
+// Tamaño de la lista de turnos de cada familia (sin integrantes cuenta como 1: la familia misma).
+const tamanos = g => g.familias.slice(0, 2).map(f => Math.max(1, f.miembros?.length ?? 0));
+const hayMiembros = g => g.familias.slice(0, 2).some(f => f.miembros?.length);
+
+// Par que sigue tras un nulo, o null si ya pasaron todos (la lista más larga se recorrió completa; la corta da la vuelta).
+function parSiguiente(g) {
+  const c = g.cara, t = tamanos(g), vistos = (c.vistos ?? 0) + 1;
+  return vistos >= Math.max(...t) ? null : { par: [vistos % t[0], vistos % t[1]], vistos };
+}
+
+// Quién da la respuesta ahora (null si nadie está respondiendo). `jugador` es null si la familia no tiene integrantes.
+export function quienResponde(g) {
+  const c = g.cara;
+  if (!c || (c.fase !== 'responde1' && c.fase !== 'responde2')) return null;
+  const equipo = c.fase === 'responde1' ? c.buzz : otroEquipo(c.buzz), f = g.familias[equipo];
+  const posicion = c.par?.[equipo] ?? 0;
+  return { equipo, familia: f.nombre, jugador: ordenMiembros(f)[posicion]?.nombre ?? null, posicion };
+}
+
+// Los dos que están en el podio: [{equipo, familia, jugador}] (jugador null si no hay integrantes).
+export function parActual(g) {
+  if (!g.cara) return null;
+  return [0, 1].map(equipo => ({ equipo, familia: g.familias[equipo].nombre, jugador: ordenMiembros(g.familias[equipo])[g.cara.par?.[equipo] ?? 0]?.nombre ?? null }));
 }
 
 // Solo el primero en llegar cuenta; después los zumbidos se ignoran.
@@ -113,6 +190,9 @@ export function responderCara(g, indice) {
   return true;
 }
 
+// Se acabó el reloj de quien respondía: cuenta como "no está".
+export function tiempoAgotadoCara(g) { return responderCara(g, null); }
+
 // El ganador decide: jugar (él juega la ronda) o pasar (juega el otro). Cierra el cara a cara.
 export function decidirCara(g, jugar) {
   const c = g.cara;
@@ -122,10 +202,43 @@ export function decidirCara(g, jugar) {
   return true;
 }
 
-// Vuelve a abrir los zumbadores (lo ya revelado se conserva en el banco).
+// Vuelve a abrir los zumbadores con los mismos jugadores (lo ya revelado se conserva en el banco).
 export function repetirCara(g) {
-  if (!g.cara || g.cara.fase === 'decide') return false;
-  iniciarCara(g);
+  if (!g.cara || g.cara.fase === 'decide' || g.cara.fase === 'agotado') return false;
+  abrirCara(g, [...g.cara.par], g.cara.vistos);
+  return true;
+}
+
+// Tras un nulo con integrantes pasan los siguientes de cada familia con la misma pregunta.
+// Devuelve false si no aplica; si ya pasaron todos la fase queda en `agotado` y devuelve false también.
+export function siguientePar(g) {
+  const c = g.cara;
+  if (!c || c.fase !== 'nulo' || !hayMiembros(g)) return false;
+  const sig = parSiguiente(g);
+  if (!sig) { c.fase = 'agotado'; c.agotado = true; return false; }
+  abrirCara(g, sig.par, sig.vistos);
+  return true;
+}
+
+// Aplica la regla `caraNulo` tras un nulo: 'siguiente' | 'agotado' | 'repetir', o false si no hay nulo.
+export function resolverNulo(g) {
+  if (g.cara?.fase !== 'nulo') return false;
+  if ((g.caraNulo ?? 'siguiente') === 'siguiente' && hayMiembros(g)) return siguientePar(g) ? 'siguiente' : 'agotado';
+  repetirCara(g);
+  return 'repetir';
+}
+
+// Agotado: el anfitrión reinicia el cara a cara desde los capitanes (el banco se conserva)…
+export function reiniciarCara(g) {
+  if (!g.cara || (g.cara.fase !== 'agotado' && g.cara.fase !== 'nulo')) return false;
+  abrirCara(g);
+  return true;
+}
+// …o da el control a una familia sin más cara a cara.
+export function darControlCara(g, equipo) {
+  if (g.cara?.fase !== 'agotado' || (equipo !== 0 && equipo !== 1)) return false;
+  g.turno = equipo;
+  g.cara = null;
   return true;
 }
 
@@ -200,3 +313,55 @@ export function totalesFinal(f) {
 }
 
 export function saltarFinal(g) { if (!g.final) return false; g.final = null; return true; }
+
+// ---------------------------------------------------------------------------------------------
+// Pasos de la partida y texto de "qué sigue" (puros: los usan el anfitrión y la pantalla pública).
+// `ui` / `extra` pueden traer `registro` (se está en la pantalla de registro) y `fin` (la partida terminó).
+// ---------------------------------------------------------------------------------------------
+export function pasoActual(g, ui = {}) {
+  if (ui?.registro) return 'registro';
+  if (g.final) return 'ronda-final';
+  if (ui?.fin) return 'final';
+  if (g.cara) return 'cara';
+  if (!g.pregunta) return 'juego';
+  if (g.enRobo && !g.cerrada) return 'robo';
+  return g.cerrada ? 'cierre' : 'juego';
+}
+
+const etiqueta = (jugador, familia) => (jugador ? `${jugador} (${familia})` : familia);
+
+export function queSigue(g, extra = {}) {
+  const reloj = Number.isFinite(extra?.seg) ? `: le quedan ${extra.seg} s` : '';
+  if (extra?.registro) return 'Registren a los integrantes de cada familia y empiecen la partida';
+  const f = g.final;
+  if (f) {
+    const quien = f.jugador === 0 ? 'jugador 1' : 'jugador 2';
+    return {
+      listo: 'Ronda final: prepara al jugador 1', j1: `Responde el jugador 1${reloj}`, entre: 'Prepara al jugador 2',
+      j2: `Responde el jugador 2${reloj}`, cierre: 'Revela el resultado de la ronda final', resultado: 'Ronda final terminada',
+    }[f.fase] ?? `Ronda final: ${quien}`;
+  }
+  if (extra?.fin) return 'La partida terminó: celebren al ganador';
+  const c = g.cara;
+  if (c) {
+    const [a, b] = parActual(g);
+    const r = quienResponde(g);
+    switch (c.fase) {
+      case 'abierto': return hayMiembros(g) ? `Esperando zumbido: ${etiqueta(a.jugador, a.familia)} contra ${etiqueta(b.jugador, b.familia)}` : 'Esperando zumbido';
+      case 'responde1': case 'responde2': return `Responde ${etiqueta(r.jugador, r.familia)}${reloj}`;
+      case 'decide': return `${g.familias[c.ganador].nombre} ganó el control: ¿jugar o pasar?`;
+      case 'nulo': {
+        if ((g.caraNulo ?? 'siguiente') !== 'siguiente' || !hayMiembros(g)) return 'Nadie acertó: se vuelven a abrir los zumbadores';
+        const sig = parSiguiente(g);
+        if (!sig) return 'Nadie acertó y ya pasaron todos: elige quién juega o reinicia el cara a cara';
+        const orden = g.familias.slice(0, 2).map((fam, e) => etiqueta(ordenMiembros(fam)[sig.par[e]]?.nombre ?? null, fam.nombre));
+        return `Nadie acertó: pasan ${orden[0]} y ${orden[1]} con la misma pregunta`;
+      }
+      case 'agotado': return 'Cara a cara agotado, ya pasaron todos: da el control a una familia o reinicia';
+    }
+  }
+  if (!g.pregunta) return 'Empieza la primera ronda';
+  if (g.enRobo && !g.cerrada) return 'Hay robo: otra familia puede robar el banco';
+  if (g.cerrada) return 'Ronda cerrada: pasa a la siguiente ronda';
+  return `Revela las respuestas; juega ${g.familias[g.turno]?.nombre ?? ''}`.trim();
+}
