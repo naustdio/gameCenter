@@ -10,3 +10,9 @@
     .filtros input, .filtros select { width:auto; min-width:220px; }
     #msg { text-align:center; min-height:1.4em; } #msg.error { color:#ffb3b3; } #msg.ok { color:#b8f5b8; }
   
+/* Barra superior de las administraciones: el correo y los botones nunca se pegan ni se salen de la pantalla */
+.barra-admin { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px 16px; margin:0 0 16px; text-align:center; }
+.barra-admin #quien { overflow-wrap:anywhere; }
+.barra-admin .grupo { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; }
+.tabs { gap:10px; margin:16px 0; }
+#msg { margin:0 0 12px; }

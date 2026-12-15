@@ -11,6 +11,7 @@ Ideas pendientes: sembrar más preguntas de encuesta con la IA; **Basta digital*
 - Sitio: `cd web && python3 -m http.server 8000`; desde otro dispositivo usar `http://<IP de la Mac>:8000/` (no `localhost`).
 - Administrador local: `scripts/crear-admin.sh <correo>`; el enlace de acceso llega a Mailpit (`http://127.0.0.1:55324`).
 - Tras editar `supabase/functions/`: `docker restart supabase_edge_runtime_game-center`.
+- Diseño: tras cambios de interfaz correr `web/test/e2e/auditoria-diseno.mjs` (0 hallazgos esperado: sin encimados ni botones pegados, áreas táctiles de 44 px en celular). Los estilos comunes están en `web/shared/gc.css` y `admin.css`; `details` no respeta `gap` de grid (se separa a mano).
 - Pruebas: `node --test web/juegos/cien-mexicanos/test/*.test.mjs`, `node --test test/ia.test.mjs`, pgTAP con `docker exec` + psql (ver README), y navegador real con Playwright (`test/e2e/*.mjs`; instalar Playwright fuera del proyecto, ver README).
 
 ## Reglas de trabajo acordadas con el usuario

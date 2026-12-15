@@ -119,3 +119,23 @@ table.rf-host { width:100%; border-collapse:collapse; }
 .rf-totales { text-align:center; font-size:clamp(1rem,3.6vh,2rem); color:var(--dorado); font-weight:700; min-height:1.2em; }
 .rf-msg { text-align:center; font-size:clamp(1.1rem,4.4vh,2.4rem); min-height:1.2em; }
 .rf-msg.gano { color:var(--dorado); font-weight:900; animation:pop .4s; }
+
+/* Tablero del anfitrión: número y respuesta en una sola línea (antes se montaban sobre el borde) */
+.tablero.host .oculta { flex-direction:row; justify-content:flex-start; gap:18px; padding:0 20px; }
+.tablero.host .oculta .n { min-width:1.4em; text-align:center; flex:none; }
+.tablero.host .oculta small { flex:1; font-size:1.05rem; line-height:1.2; color:#fffd; text-align:left; overflow-wrap:anywhere; }
+@media (max-width:640px) { .tablero.host li { height:60px; } .tablero.host .oculta small { font-size:.95rem; } .tablero.host .oculta { gap:12px; padding:0 14px; } }
+
+/* Relojes de la pantalla pública: dentro del diseño, ya no flotan encima del contenido */
+.reloj.en-linea, .rf-reloj.en-linea { position:static; font-size:clamp(1.4rem,5vh,2.6rem); line-height:1.1; padding:2px 14px; border-radius:12px; flex:none; }
+.rf-cab { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px 16px; }
+#rf-reloj.en-linea { display:block; width:max-content; margin:0 auto 12px; }
+#rf-reloj[hidden] { display:none; }
+
+/* El botón "Haz clic para activar el sonido" no tapa el borde inferior de la pantalla pública */
+.vista-publica #juego.activa { padding-bottom:56px; }
+
+/* Selectores de la configuración: etiquetas que caben y espacio estable */
+#form-config label { margin:0; }
+/* Tabla de la ronda final del anfitrión en celular: la pregunta ya se ve arriba, aquí solo número y respuestas */
+@media (max-width:640px) { .rf-host th:nth-child(2), .rf-host td:nth-child(2) { display:none; } .rf-host th, .rf-host td { padding:8px 6px; } }

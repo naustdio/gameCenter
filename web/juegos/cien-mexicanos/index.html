@@ -46,10 +46,10 @@
         <select name="caraACara">
           <option value="cada">En cada ronda</option>
           <option value="primera">Solo en la primera ronda</option>
-          <option value="no">Desactivado (el anfitrión elige el turno)</option>
+          <option value="no">Desactivado</option>
         </select>
       </label>
-      <small>Un jugador de cada familia zumba y quien dé la respuesta más popular decide si juega o pasa. Solo con 2 familias.</small>
+      <small>Un jugador de cada familia zumba; quien dé la respuesta más popular decide si juega o pasa. Solo con 2 familias. Si lo desactivas, tú eliges qué familia juega.</small>
       <label class="check"><input type="checkbox" name="tiempoCuentaStrike"> Si se acaba el tiempo, cuenta como strike</label>
       <div class="fila">
         <label>Multiplicador inicial<select name="mult"><option value="1">x1</option><option value="2">x2</option><option value="3">x3</option></select></label>
@@ -65,7 +65,7 @@
     </details>
     <details><summary>Ronda final</summary>
       <label>¿Ofrecer la ronda final al terminar la partida?
-        <select name="rondaFinal"><option value="si">Sí (botón "Ronda final" en la pantalla final)</option><option value="no">No</option></select>
+        <select name="rondaFinal"><option value="si">Sí, con botón al terminar</option><option value="no">No</option></select>
       </label>
       <div class="fila">
         <label>Segundos del jugador 1<input name="finalSegJ1" type="number" min="5" max="60"></label>
@@ -79,11 +79,11 @@
     <details open><summary>Pantalla pública</summary>
       <label>¿Dónde se verá?
         <select name="pantalla">
-          <option value="local">En esta computadora (ventana nueva para el proyector)</option>
-          <option value="linea">En otro dispositivo (TV, tablet): por Wi‑Fi o internet, con código de sala</option>
+          <option value="local">En esta computadora</option>
+          <option value="linea">En otro dispositivo (TV o tablet)</option>
         </select>
       </label>
-      <small>La opción "otro dispositivo" necesita que el Game Center esté encendido y que ambos equipos lleguen a él (la misma red Wi‑Fi sirve).</small>
+      <small>"En esta computadora" abre una ventana para el proyector. "En otro dispositivo" necesita que el Game Center esté encendido y que ambos equipos lleguen a él (la misma red Wi‑Fi sirve).</small>
     </details>
     <details><summary>Sonido y apariencia</summary>
       <label>Volumen <input name="volumen" type="range" min="0" max="100"></label>
@@ -158,7 +158,7 @@
     <div id="rf-resp" class="lista"></div>
     <div class="botones"><button class="btn" id="rf-nosabe">No sabe / pasar</button></div>
   </div>
-  <div id="rf-reloj" class="rf-reloj" hidden></div>
+  <div id="rf-reloj" class="rf-reloj en-linea" hidden></div>
   <div id="rf-tabla" class="panel ancho"></div>
   <div id="rf-acc" class="botones"></div>
 </section>

@@ -23,6 +23,7 @@ Plataforma que reúne todos los juegos: **un solo sitio** (`web/`), **una sola i
 - Lógica del juego: `cd web/juegos/cien-mexicanos && node --test test/engine.test.mjs`
 - Lógica de la IA: `node --test test/ia.test.mjs`
 - Seguridad de la base (pgTAP): ver "Pruebas de la base" abajo.
+- Diseño: `web/test/e2e/auditoria-diseno.mjs <URL> <carpeta>` recorre todas las pantallas en escritorio y celular, mide encimados, desbordes y espacios apretados y guarda capturas (debe dar 0 hallazgos).
 - Navegador real (Playwright): `web/test/e2e/gamecenter.mjs` (catálogo, acceso por enlace, administración), `web/juegos/cien-mexicanos/test/e2e/partida.mjs` (partida completa) y `.../sala-linea.mjs` (anfitrión y TV en navegadores aislados).
 
 ## Agregar un juego

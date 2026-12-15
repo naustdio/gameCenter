@@ -31,3 +31,25 @@ summary { cursor:pointer; color:var(--dorado); font-size:1.15rem; }
 body[data-tema=rojo] { --azul:#5a0f1a; --azul2:#8f1d2c; } body[data-tema=verde] { --azul:#0b4a2a; --azul2:#16813f; }
 body[data-tema=noche] { --azul:#0a0a14; --azul2:#23233a; }
 @media (max-width:640px) { .fila { grid-template-columns:1fr; } }
+
+/* Espaciado dentro de <details>: el "gap" de grid no se aplica a su contenido, así que se separa a mano */
+details { padding:12px 16px; }
+details > summary { padding:6px 0; }
+details > summary + * { margin-top:10px; }
+details > :not(summary) + :not(summary) { margin-top:16px; }
+details > label.check + label.check { margin-top:10px; }
+fieldset { padding:12px 14px; margin:0; min-width:0; }
+legend { padding:0 8px; font-size:.95rem; max-width:100%; }
+
+/* Controles de color y rango alineados con el resto */
+input[type=color] { width:64px; min-height:44px; padding:3px; border-radius:8px; border:2px solid var(--dorado); background:#fff; cursor:pointer; }
+input[type=range] { padding:0; min-height:32px; accent-color:var(--dorado); }
+.fila5 { align-items:center; } .fila5 input { min-width:0; }
+
+/* Áreas táctiles de 44px en pantallas táctiles y celulares */
+@media (pointer:coarse), (max-width:640px) {
+  input[type=text], input[type=number], input[type=email], input[type=password], input[type=search], input:not([type]), select, textarea, .btn { min-height:44px; }
+  input[type=range] { min-height:44px; }
+  details > summary { padding:10px 0; }
+  .fila5 { grid-template-columns:1fr 72px; }
+}
