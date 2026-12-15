@@ -8,7 +8,7 @@ Ideas pendientes: sembrar más preguntas de encuesta con la IA; **Basta digital*
 
 ## Cómo ejecutarlo
 - Docker vía Colima: `colima start --cpu 4 --memory 6 --disk 40`, luego `supabase start -x imgproxy,logflare,vector,supavisor,storage-api` (puertos **55xxx**; el proyecto POS-LCDG de la misma Mac usa los 543xx: no tocarlo).
-- Sitio: `cd web && python3 -m http.server 8000`; desde otro dispositivo usar `http://<IP de la Mac>:8000/` (no `localhost`).
+- Sitio: `python3 scripts/servir-web.py` (puerto 8000, sin caché; `cd web && python3 -m http.server 8000` también sirve pero el navegador guarda archivos viejos); desde otro dispositivo usar `http://<IP de la Mac>:8000/` (no `localhost`).
 - Administrador local: `scripts/crear-admin.sh <correo>`; el enlace de acceso llega a Mailpit (`http://127.0.0.1:55324`).
 - Tras editar `supabase/functions/`: `docker restart supabase_edge_runtime_game-center`.
 - Diseño: tras cambios de interfaz correr `web/test/e2e/auditoria-diseno.mjs` (0 hallazgos esperado: sin encimados ni botones pegados, áreas táctiles de 44 px en celular). Los estilos comunes están en `web/shared/gc.css` y `admin.css`; `details` no respeta `gap` de grid (se separa a mano).

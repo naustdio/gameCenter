@@ -88,7 +88,7 @@ function pintarCara(c, familias, g) {
   const quienEs = quien ? etiquetaJugador(quien.jugador, quien.familia) : '';
   const nulo = !conIntegrantes || g.caraNulo === 'repetir' ? 'Nadie acertó. ¡Otra vez!' : 'Nadie acertó. Pasan los siguientes.';
   el.querySelector('.cara-msg').textContent = {
-    abierto: '¡Zumbadores listos!', responde1: `Responde ${quienEs}`, responde2: `Ahora responde ${quienEs}`,
+    abierto: '', responde1: `Responde ${quienEs}`, responde2: `Ahora responde ${quienEs}`,
     decide: `${n(c.ganador)} gana el control… ¿jugar o pasar?`, nulo,
     agotado: 'Ya pasaron todos: el anfitrión decide quién juega.',
   }[c.fase] ?? '';

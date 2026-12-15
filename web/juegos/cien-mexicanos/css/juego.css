@@ -296,3 +296,5 @@ body.vista-zumbador:has(#registro.activa) { overflow:auto; }
 .vista-publica #juego .cara-msg { font-size: clamp(1rem, 2.8vh, 1.5rem); }
 .vista-publica #juego .familia.turno { box-shadow: 0 0 0 2px var(--c, var(--dorado)), 0 0 12px var(--c, var(--dorado)); }
 .vista-publica #juego.activa { padding-left: max(16px, 2vw); padding-right: max(16px, 2vw); }
+
+.cara-msg:empty { display: none; }   /* sin mensaje (zumbadores abiertos) no se reserva línea */

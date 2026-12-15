@@ -15,7 +15,7 @@ Plataforma que reúne todos los juegos: **un solo sitio** (`web/`), **una sola i
     supabase/               migraciones, pruebas pgTAP y la función Edge `ia`
 
 ## Ver el sitio
-    cd ~/Proyectos/game-center/web && python3 -m http.server 8000
+    python3 ~/Proyectos/game-center/scripts/servir-web.py   # sin caché, puerto 8000
     # catálogo: http://localhost:8000/   ·   administración: http://localhost:8000/admin/
     # desde otro dispositivo de la red: http://<IP de esta computadora>:8000/  (el sitio deduce la dirección del Game Center del nombre con que se abre)
 
