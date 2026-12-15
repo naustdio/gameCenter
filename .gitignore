@@ -2,3 +2,12 @@
 .env.*
 supabase/.temp/
 supabase/.branches/
+
+# Llaves y secretos: nunca al repositorio
+*.pem
+*.key
+id_ed25519*
+id_rsa*
+id_ecdsa*
+.env
+.env.*
