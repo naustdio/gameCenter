@@ -1,9 +1,23 @@
 // Game Center · utilidades compartidas por el catálogo, la administración común y la administración de cada juego.
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
 import { ENV } from './env.js';
 
 export const $ = s => document.querySelector(s);
-export const crearDb = (esquema = 'public') => createClient(ENV.url, ENV.key, { db: { schema: esquema } });
+// El cliente de Supabase (v2.45.4, MIT) viaja dentro del proyecto: así también funciona sin internet, solo con la red local.
+let cargando;
+function cargarSupabase() {
+  if (globalThis.supabase?.createClient) return Promise.resolve(globalThis.supabase);
+  return cargando ??= new Promise((ok, mal) => {
+    const s = document.createElement('script');
+    s.src = new URL('./vendor/supabase-2.45.4.umd.js', import.meta.url).href;
+    s.onload = () => ok(globalThis.supabase);
+    s.onerror = () => mal(new Error('No se pudo cargar el cliente de Supabase'));
+    document.head.append(s);
+  });
+}
+export async function crearDb(esquema = 'public') {
+  const { createClient } = await cargarSupabase();
+  return createClient(ENV.url, ENV.key, { db: { schema: esquema } });
+}
 export const esAdmin = s => s?.user?.app_metadata?.role === 'admin';   // solo app_metadata: user_metadata lo edita el usuario
 export const slug = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 

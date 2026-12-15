@@ -2,7 +2,7 @@ import { $, crearDb, msg, pantalla, boton, slug, accion, llamarIA, montarAcceso 
 import { ENV } from './env.js';
 import { validarPregunta } from './questions.js';
 
-const db = crearDb(ENV.esquema);
+const db = await crearDb(ENV.esquema);
 const ia = body => llamarIA(db, body);
 let tematicas = [];
 let tab = 'pendiente';

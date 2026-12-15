@@ -1,7 +1,7 @@
 // Administración común del Game Center: catálogo de juegos y proveedores de IA (compartidos por todos los juegos).
 import { $, crearDb, msg, boton, accion, llamarIA, ayudaLlave, montarAcceso } from '../shared/gc.js';
 
-const db = crearDb('game_center');
+const db = await crearDb('game_center');
 let tab = 'juegos';
 
 // ---------- Pestañas ----------
