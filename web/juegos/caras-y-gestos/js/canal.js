@@ -1,0 +1,62 @@
+// Lo que viaja por la sala: instantánea pública (TV y celulares) y mensajes privados anfitrión <-> actor.
+// Regla de oro: la palabra en juego (`g.turno.actual`) NUNCA sale en la instantánea pública.
+import { resumenTurno, ganador, turnosTotales } from './engine.js';
+
+const MODALIDAD = 'gestos';   // E2: solo gestos y cara
+
+const equipoPublico = e => ({ nombre: e.nombre, color: e.color, puntos: e.puntos, miembros: (e.miembros ?? []).map(m => ({ nombre: m.nombre })), capitan: e.capitan ?? 0 });
+
+function turnoPublico(g) {
+  const t = g.turno;
+  if (!t) return null;
+  const r = resumenTurno(g);
+  return {
+    id: t.id, equipo: t.equipo, equipoNombre: g.equipos[t.equipo].nombre, actor: t.actor.nombre, fase: t.fase,
+    segundos: g.config.segundos, restante: t.restante,
+    aciertos: r.aciertos, saltadas: r.saltadas, perdidas: r.perdidas, puntosTurno: r.puntos,
+    hayPalabra: !!t.actual,                       // solo avisa que hay una palabra en juego, nunca cuál es
+    palabras: t.palabras.map(p => ({ id: p.id, texto: p.texto, dificultad: p.dificultad, categoria: p.categoria, estado: p.estado, puntos: p.puntos, bono: p.bono })),
+  };
+}
+
+export function instantaneaPublica(g, ui = {}) {
+  const gan = g.fase === 'final' ? ganador(g) : null;
+  return {
+    g: {
+      fase: g.fase, ronda: g.ronda, rondasMax: g.config.rondas, turnoNum: g.turnoNum, turnosTotal: turnosTotales(g),
+      entreTurnos: g.config.entreTurnos, entreSeg: g.config.entreSeg, modoGuiado: g.config.modoGuiado,
+      equipos: g.equipos.map(equipoPublico),
+      turno: turnoPublico(g),
+      resumen: g.turno?.fase === 'resumen' ? resumenTurno(g) : null,
+      ganador: gan ? g.equipos.indexOf(gan) : null,
+    },
+    ui: { ...ui },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Mensajes privados (canal por jugador). Anfitrión -> actor: turno, palabra, reloj, fin.
+// Actor -> anfitrión: listo, juicio. El anfitrión valida SIEMPRE lo que llega con `validarJuicio` / `validarListo`.
+// ---------------------------------------------------------------------------------------------
+export const mensajesPrivados = {
+  turno: g => ({ t: 'turno', turnoId: g.turno.id, equipo: g.turno.equipo, equipoNombre: g.equipos[g.turno.equipo].nombre, color: g.equipos[g.turno.equipo].color, actor: g.turno.actor.nombre, modalidad: MODALIDAD, segundos: g.config.segundos }),
+  palabra: g => {
+    const a = g.turno?.actual;
+    return a ? { t: 'palabra', turnoId: g.turno.id, palabra: { id: a.id, texto: a.texto, dificultad: a.dificultad }, desde: a.desde } : null;
+  },
+  reloj: seg => ({ t: 'reloj', seg }),
+  fin: g => ({ t: 'fin', resumen: resumenTurno(g) }),
+  listo: turnoId => ({ t: 'listo', turnoId }),
+  juicio: (turnoId, palabraId, accion) => ({ t: 'juicio', turnoId, palabraId, accion }),
+};
+
+export const ACCIONES = ['acertada', 'saltada'];
+
+// Devuelve 'acertada' | 'saltada' si el juicio es del turno y la palabra vigentes; si no, null.
+export function validarJuicio(m, turnoId, palabraActualId) {
+  if (!m || typeof m !== 'object' || m.t !== 'juicio') return null;
+  if (palabraActualId === null || palabraActualId === undefined) return null;
+  if (m.turnoId !== turnoId || String(m.palabraId) !== String(palabraActualId)) return null;
+  return ACCIONES.includes(m.accion) ? m.accion : null;
+}
+export const validarListo = (m, turnoId) => !!m && typeof m === 'object' && m.t === 'listo' && m.turnoId === turnoId;
