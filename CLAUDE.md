@@ -7,6 +7,9 @@ Catálogo + administración común (juegos e IA) · banco de preguntas por temá
 Flujo guiado de 100 Mexicanos (publicado): registro de integrantes y capitanes (anfitrión o celulares), barra de pasos con "qué sigue", cara a cara con reloj de 5 s y siguientes integrantes si nadie acierta, turnos por integrante con reloj, strike por tiempo, robo y cierre automáticos, siguiente ronda auto/manual, modo libre (`modoGuiado:false`), ronda final con "pasar y volver" y jugadores del registro. Detalle y decisiones en `odd/tasks/flujo-guiado.md`. Pruebas: `node --test web/juegos/cien-mexicanos/test/*.test.mjs` (106) y los e2e de `web/juegos/cien-mexicanos/test/e2e/` + `web/test/e2e/` (Playwright solo en el scratchpad de la sesión).
 Ideas pendientes: sembrar más preguntas de encuesta con la IA; **Basta digital** (otro juego, rama y carpeta propias); probar con TV/celulares físicos en cada cambio grande.
 
+## Despliegue
+Plan y pasos en `docs/DESPLIEGUE.md` (Cloudflare Pages para `web/` + Supabase en la nube; `web/shared/env.js` tiene `produccion`; `scripts/crear-admin-nube.sh`; keep-alive en `.github/workflows/`). El usuario hace login del CLI y crea cuentas; nunca se pegan llaves en el chat.
+
 ## Cómo ejecutarlo
 - Docker vía Colima: `colima start --cpu 4 --memory 6 --disk 40`, luego `supabase start -x imgproxy,logflare,vector,supavisor,storage-api` (puertos **55xxx**; el proyecto POS-LCDG de la misma Mac usa los 543xx: no tocarlo).
 - Sitio: `python3 scripts/servir-web.py` (puerto 8000, sin caché; `cd web && python3 -m http.server 8000` también sirve pero el navegador guarda archivos viejos); desde otro dispositivo usar `http://<IP de la Mac>:8000/` (no `localhost`).
