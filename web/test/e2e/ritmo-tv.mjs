@@ -1,3 +1,4 @@
+// Mide los huecos verticales de la pantalla pública (cara a cara) en varios tamaños y guarda capturas: node ritmo-tv.mjs <prefijo de capturas>
 // Mide los huecos verticales de la pantalla pública (cara a cara) en 4 tamaños y guarda capturas: node ritmo-tv.mjs <prefijo de capturas>
 import { chromium } from 'playwright';
 const BASE = 'http://127.0.0.1:8766/juegos/cien-mexicanos', OUT = process.argv[2] ?? './r';
@@ -18,7 +19,7 @@ await tv.waitForFunction(() => /Nadie acert/.test(document.querySelector('#cara-
 const medir = () => tv.evaluate(() => {
   const out = [], m = document.querySelector('#juego');
   const vis = [...m.children].filter(e => { const r = e.getBoundingClientRect(); return r.height > 2 && getComputedStyle(e).display !== 'none'; });
-  for (let i = 1; i < vis.length; i++) { const g = vis[i].getBoundingClientRect().top - vis[i - 1].getBoundingClientRect().bottom; if (g < 6) out.push(`${vis[i - 1].className || vis[i - 1].id} → ${vis[i].className || vis[i].id}: ${g | 0}px`); }
+  for (let i = 1; i < vis.length; i++) { const g = vis[i].getBoundingClientRect().top - vis[i - 1].getBoundingClientRect().bottom; if (g < 10) out.push(`${vis[i - 1].className || vis[i - 1].id} → ${vis[i].className || vis[i].id}: ${g | 0}px`); }
   const cp = document.querySelector('#cara-pub'); const k = [...cp.children];
   for (let i = 1; i < k.length; i++) { const g = k[i].getBoundingClientRect().top - k[i - 1].getBoundingClientRect().bottom; if (g < 4) out.push(`cara-pub ${k[i - 1].className}→${k[i].className}: ${g | 0}px`); }
   return { huecos: out, scroll: document.documentElement.scrollHeight - innerHeight };
