@@ -265,3 +265,16 @@ body.vista-zumbador:has(#registro.activa) { overflow:auto; }
 .reg-fam-nombre { width:100%; font:inherit; font-weight:700; color:#fff; background:#ffffff14; border:2px solid #ffffff33; border-radius:10px; padding:6px 12px; min-height:44px; }
 .reg-fam-nombre:focus { border-color:var(--dorado); outline:none; background:#ffffff22; }
 .reg-aviso-nombre { margin:0 0 12px; color:#fffb; text-align:center; }
+
+/* El tablero nunca se aplasta: cada fila conserva una altura mínima legible; si falta alto, se compacta el encabezado */
+.vista-publica #juego .tablero { grid-template-rows: repeat(5, minmax(clamp(2.6rem, 6vh, 4rem), 1fr)); }
+@media (max-height: 1000px) {
+  .vista-publica { --sp: 10px; }
+  body.vista-publica:has(#cara-pub:not([hidden])) .que-sigue { display: none; }
+  .vista-publica #cara-pub .cara-titulo { display: none; }
+  .vista-publica #juego .cara-pub { padding: 8px 14px; gap: 6px; }
+  .vista-publica #juego .pregunta { font-size: clamp(1.1rem, 3.4vh, 2rem); }
+  .vista-publica #juego .strikes { height: 4vh; }
+  .vista-publica #juego.activa { padding-bottom: 60px; }
+  .vista-publica #juego .centro { margin: 2px 0 6px; }
+}

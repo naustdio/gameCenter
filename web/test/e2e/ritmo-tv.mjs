@@ -23,7 +23,7 @@ const medir = () => tv.evaluate(() => {
   for (let i = 1; i < k.length; i++) { const g = k[i].getBoundingClientRect().top - k[i - 1].getBoundingClientRect().bottom; if (g < 4) out.push(`cara-pub ${k[i - 1].className}→${k[i].className}: ${g | 0}px`); }
   return { huecos: out, scroll: document.documentElement.scrollHeight - innerHeight };
 });
-for (const [w, h] of [[1280, 720], [1920, 1080], [1440, 900], [1790, 1790]]) {
+for (const [w, h] of [[1280, 720], [1920, 1080], [877, 908], [877, 780], [1024, 768], [800, 600], [1790, 1790]]) {
   await tv.setViewportSize({ width: w, height: h }); await new Promise(r => setTimeout(r, 500));
   console.log(w + 'x' + h, JSON.stringify(await medir()));
   await tv.screenshot({ path: `${OUT}-${w}x${h}.png` });
