@@ -3,7 +3,8 @@ import * as G from './engine.js';
 import { cargarBanco, cargarCustom, store, estadoBanco } from './sources.js';
 import { sonar, detener, configurarAudio } from './audio.js';
 import { confetti } from './confetti.js';
-import { crearCanalLocal, codigoSala, instantaneaPublica } from './channel.js';
+import { crearCanalLocal, crearCanalRealtime, codigoSala, instantaneaPublica, LARGO_LINEA, LARGO_LOCAL } from './channel.js';
+import { crearDb } from '../../../shared/gc.js';
 import { pintarMarcador, pintarTablero, pintarStrikes, aplicarApariencia } from './render.js';
 import { cargarConfig, guardarConfig, normalizar, TEMAS } from './config.js';
 
@@ -11,27 +12,64 @@ const $ = s => document.querySelector(s);
 const CLAVE_PARTIDA = 'mx_partida';
 let banco = [], cola = null, g = null, config = cargarConfig(), timer = null, segundos = 0, publicoAbierto = false, fin = false;
 
-// --- Sala y canal con la pantalla pública ---
-const sala = sessionStorage.getItem('mx_sala') || codigoSala();
-try { sessionStorage.setItem('mx_sala', sala); } catch { /* sin storage */ }
-const canal = crearCanalLocal(sala);
-canal.alRecibir(m => {
-  if (m.t === 'hola') { publicoAbierto = true; marcarPublica(); emitir(); }
-  else if (m.t === 'adios') { publicoAbierto = false; marcarPublica(); }
-});
+// --- Sala y canal con la pantalla pública (en esta computadora o en otro dispositivo) ---
+let canal = null, canalModo = null, sala = '', dbRealtime = null, estadoCanal = 'conectado', salaVisible = true;
+const enLinea = () => config.pantalla === 'linea';
+const enviar = m => canal?.enviar(m);
+function salaGuardada(linea) {
+  const k = linea ? 'mx_sala_linea' : 'mx_sala_local';
+  let c = null; try { c = sessionStorage.getItem(k); } catch { /* sin storage */ }
+  if (!c) { c = codigoSala(linea ? LARGO_LINEA : LARGO_LOCAL); try { sessionStorage.setItem(k, c); } catch { /* sin storage */ } }
+  return c;
+}
+async function abrirCanal() {
+  const modo = enLinea() ? 'linea' : 'local';
+  if (canal && canalModo === modo) return;      // ya está abierto (p. ej. la ventana pública se abrió desde la configuración)
+  canal?.cerrar(); canalModo = modo;
+  publicoAbierto = false; estadoCanal = 'conectado'; salaVisible = true;
+  sala = salaGuardada(enLinea());
+  if (enLinea()) { dbRealtime ??= await crearDb(); canal = crearCanalRealtime(dbRealtime, sala); }
+  else canal = crearCanalLocal(sala);
+  canal.alPresencia(hay => { publicoAbierto = hay; marcarPublica(); if (hay) emitir(); });
+  canal.alEstado(e => { estadoCanal = e; marcarPublica(); });
+  marcarPublica();
+}
 const urlPublica = () => new URL(`publico.html?sala=${sala}`, location.href).href;
-const abrirPublica = () => window.open(urlPublica(), 'mx-publica', 'popup,width=1280,height=720');
-function marcarPublica() { $('#estado-publica').textContent = publicoAbierto ? '📺 Pantalla pública conectada' : '📺 Sin pantalla pública'; }
+const urlSinCodigo = () => new URL('publico.html', location.href).href;
+function abrirPublica() {
+  if (enLinea()) { salaVisible = true; marcarPublica(); }
+  else window.open(urlPublica(), 'mx-publica', 'popup,width=1280,height=720');
+}
+function marcarPublica() {
+  const el = $('#estado-publica');
+  if (!canal) el.textContent = '📺 Sin pantalla pública';
+  else if (enLinea()) el.textContent = estadoCanal === 'error' ? '⚠ Sin conexión con el Game Center' : publicoAbierto ? `📺 Pantalla conectada (sala ${sala})` : `📺 Esperando la pantalla… sala ${sala}`;
+  else el.textContent = publicoAbierto ? '📺 Pantalla pública conectada' : '📺 Sin pantalla pública';
+  const panel = $('#sala-linea');
+  panel.hidden = !(canal && enLinea() && !publicoAbierto && salaVisible);
+  if (!panel.hidden) {
+    $('#sala-url').textContent = urlSinCodigo();
+    $('#sala-codigo').textContent = sala;
+    const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+    $('#sala-aviso').hidden = !local;
+    $('#sala-aviso').textContent = local ? 'Estás abriendo el juego como "localhost": en la TV ese nombre no funciona. Cambia "localhost" por la dirección IP de esta computadora (Ajustes del Sistema → Red → Detalles), por ejemplo 192.168.1.20:8000.' : '';
+  }
+}
+$('#sala-copiar').onclick = async () => {
+  const url = urlPublica();
+  try { await navigator.clipboard.writeText(url); $('#sala-copiar').textContent = '¡Copiado!'; }
+  catch { prompt('Copia este enlace (Cmd + C) y ábrelo en la TV:', url); }   // el portapapeles solo existe en páginas seguras (https o localhost)
+};
 
 function ui() { return { tema: config.tema, fuente: config.fuente, volumen: config.volumen, silencio: config.silencio, donde: config.donde, verPregunta: config.verPregunta }; }
 function emitir() {
   if (!g) return;
-  canal.enviar({ t: 'estado', ...instantaneaPublica(g, ui()), fin });
+  enviar({ t: 'estado', ...instantaneaPublica(g, ui()), fin });
 }
 function sfx(n, parar = false) {
   const local = config.donde === 'anfitrion' || config.donde === 'ambos' || (config.donde === 'auto' && !publicoAbierto);
   if (local) parar ? detener(n) : sonar(n);
-  canal.enviar({ t: 'sfx', n, parar });
+  enviar({ t: 'sfx', n, parar });
 }
 function guardarPartida() {
   try { fin ? localStorage.removeItem(CLAVE_PARTIDA) : localStorage.setItem(CLAVE_PARTIDA, JSON.stringify({ g, config })); } catch { /* sin storage */ }
@@ -51,7 +89,7 @@ function escribirForm(c) {
   f.nEquipos.value = c.equipos.length;
   $('#equipos').replaceChildren(...[0, 1, 2, 3].map(filaEquipo));
   [0, 1, 2, 3].forEach(i => { f['eq' + i].value = c.equipos[i]?.nombre || `Familia ${i + 1}`; f['col' + i].value = c.equipos[i]?.color || G.COLORES[i]; });
-  for (const k of ['strikes', 'segundos', 'modo', 'rondas', 'objetivo', 'mult', 'multFinal', 'volumen', 'donde', 'tema', 'fuente', 'avisoSeg']) f[k].value = c[k];
+  for (const k of ['strikes', 'segundos', 'modo', 'rondas', 'objetivo', 'mult', 'multFinal', 'pantalla', 'volumen', 'donde', 'tema', 'fuente', 'avisoSeg']) f[k].value = c[k];
   for (const k of ['robo', 'tiempoCuentaStrike', 'banco', 'custom', 'verPregunta', 'silencio']) f[k].checked = c[k];
   actualizarForm();
 }
@@ -70,12 +108,12 @@ function leerForm() {
     objetivo: f.objetivo.value, mult: f.mult.value, multFinal: f.multFinal.value,
     banco: f.banco.checked, custom: f.custom.checked,
     categorias: [...document.querySelectorAll('#categorias input:checked')].map(i => i.value), verPregunta: f.verPregunta.checked,
-    volumen: f.volumen.value, silencio: f.silencio.checked, donde: f.donde.value, tema: f.tema.value, fuente: f.fuente.value, avisoSeg: f.avisoSeg.value,
+    pantalla: f.pantalla.value, volumen: f.volumen.value, silencio: f.silencio.checked, donde: f.donde.value, tema: f.tema.value, fuente: f.fuente.value, avisoSeg: f.avisoSeg.value,
   });
 }
 $('#form-config').addEventListener('input', () => { actualizarForm(); aplicarApariencia(leerForm()); });
 $('#btn-historial').onclick = () => { store.set('jugadas', '[]'); mostrarAviso('Historial reiniciado: todas las preguntas pueden volver a salir.'); };
-$('#btn-publica-config').onclick = abrirPublica;
+$('#btn-publica-config').onclick = async () => { config = leerForm(); try { await abrirCanal(); abrirPublica(); } catch { mostrarAviso('No se pudo preparar la pantalla pública en línea. ¿Está encendido el Game Center?'); } };
 $('#btn-publica').onclick = abrirPublica;
 function mostrarAviso(t) { const a = $('#aviso'); a.textContent = t; a.hidden = !t; }
 
@@ -113,6 +151,7 @@ $('#form-config').addEventListener('submit', async e => {
   if (!cola) return mostrarAviso('Elige al menos una fuente con preguntas (revisa también las categorías).');
   mostrarAviso('');
   guardarConfig(config);
+  try { await abrirCanal(); } catch { return mostrarAviso('No se pudo preparar la pantalla pública en línea. ¿Está encendido el Game Center?'); }
   g = G.nuevaPartida({
     familias: config.equipos, mult: config.mult, multFinal: config.multFinal, maxStrikes: config.strikes, robo: config.robo,
     rondas: config.modo === 'rondas' ? config.rondas : 0, objetivo: config.modo === 'puntos' ? config.objetivo : 0,
@@ -123,13 +162,14 @@ $('#form-config').addEventListener('submit', async e => {
   await siguienteRonda();
 });
 
-$('#btn-continuar').onclick = () => {
+$('#btn-continuar').onclick = async () => {
   try {
     const guardada = JSON.parse(localStorage.getItem(CLAVE_PARTIDA));
     config = normalizar(guardada.config); g = guardada.g;
     cola = armarCola(config);
     if (!g?.pregunta || !cola) throw new Error('inválida');
   } catch { localStorage.removeItem(CLAVE_PARTIDA); $('#btn-continuar').hidden = true; return; }
+  try { await abrirCanal(); } catch { return; }
   fin = false; prepararJuego(); render(true);
 };
 
@@ -203,7 +243,7 @@ function dar(i) {
   G.asignar(g, i);
   G.revelarTodas(g); sfx('ganador'); render();
 }
-function avisar(tipo, extra = {}) { canal.enviar({ t: 'aviso', tipo, n: g.strikes, seg: config.avisoSeg, ...extra }); }
+function avisar(tipo, extra = {}) { enviar({ t: 'aviso', tipo, n: g.strikes, seg: config.avisoSeg, ...extra }); }
 function hacerStrike(extra = {}) {
   if (!G.strike(g)) return false;
   sfx('incorrecto'); avisar('strike', extra); render();
@@ -224,18 +264,18 @@ $('#btn-fin').onclick = () => confirm('¿Terminar la partida?') && terminar();
 
 function detenerTimer() {
   if (timer) { clearInterval(timer); timer = null; sfx('timer', true); }
-  canal.enviar({ t: 'reloj', seg: null });
+  enviar({ t: 'reloj', seg: null });
   $('#btn-timer').textContent = '⏱ ' + config.segundos;
 }
 $('#btn-timer').onclick = () => {
   if (timer) return detenerTimer();
   segundos = config.segundos; sfx('timer');
-  canal.enviar({ t: 'reloj', seg: segundos });
+  enviar({ t: 'reloj', seg: segundos });
   $('#btn-timer').textContent = '⏱ ' + segundos;
   timer = setInterval(() => {
     segundos--;
     $('#btn-timer').textContent = '⏱ ' + segundos;
-    canal.enviar({ t: 'reloj', seg: segundos });
+    enviar({ t: 'reloj', seg: segundos });
     if (segundos <= 0) {
       detenerTimer();
       avisoLocal('⏱ ¡Se acabó el tiempo!');
@@ -253,7 +293,7 @@ function terminar() {
   res.replaceChildren(...g.familias.map(f => Object.assign(document.createElement('div'), { textContent: `${f.nombre}: ${f.puntos}` })),
     Object.assign(document.createElement('div'), { textContent: `Rondas jugadas: ${g.ronda}` }));
   ir('final'); sfx('ganador'); confetti($('#confetti'));
-  canal.enviar({ t: 'confetti' });
+  enviar({ t: 'confetti' });
   emitir(); guardarPartida();
 }
 

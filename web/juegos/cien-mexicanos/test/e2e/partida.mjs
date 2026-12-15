@@ -13,7 +13,7 @@ host.on('console', m => { if (m.type() === 'error') errores.push('host: ' + m.te
 host.on('pageerror', e => errores.push('host: ' + e.message));
 host.on('dialog', d => d.accept());
 
-await host.goto(`${BASE}/app/`);
+await host.goto(`${BASE}/`);
 ok('menú del anfitrión visible', await host.locator('#menu.activa').count() === 1);
 await host.click('#menu [data-ir="config"]');
 await host.waitForSelector('#n-banco');
@@ -103,7 +103,7 @@ await host.screenshot({ path: `${OUT}/08-host-final.png` });
 const adm = await ctx.newPage();
 adm.on('console', m => { if (m.type() === 'error') errores.push('admin: ' + m.text()); });
 adm.on('pageerror', e => errores.push('admin: ' + e.message));
-await adm.goto(`${BASE}/app/admin.html?v=${Date.now()}`);
+await adm.goto(`${BASE}/admin.html?v=${Date.now()}`);
 await adm.waitForSelector('#acceso.activa', { timeout: 15000 });
 ok('administración carga (cliente de Supabase desde CDN) y pide acceso', true);
 ok('el panel de administración NO es visible sin sesión', await adm.locator('#panel.activa').count() === 0);
@@ -112,7 +112,7 @@ await adm.screenshot({ path: `${OUT}/09-admin-acceso.png` });
 // editor local
 const ed = await ctx.newPage();
 ed.on('pageerror', e => errores.push('editor: ' + e.message));
-await ed.goto(`${BASE}/app/editor.html`);
+await ed.goto(`${BASE}/editor.html`);
 ok('editor local carga', await ed.locator('#f').count() === 1);
 
 ok('sin errores de consola/JS', errores.length === 0, errores.join(' || ').slice(0, 500));

@@ -66,3 +66,10 @@
 #activar { top:auto; bottom:10px; padding:6px 14px; font-size:.9rem; opacity:.85; }
 
 @media (max-width:640px) { .tablero li { height:54px; } }
+.codigo { font-size:2rem; letter-spacing:.3em; color:var(--dorado); background:#000a; padding:2px 14px; border-radius:8px; }
+#sala-linea p { margin:0; } #sala-linea b { word-break:break-all; }
+/* La pantalla pública nunca se desplaza: el giro 3D de las respuestas se proyecta un poco fuera de su caja mientras anima. */
+body.vista-publica { overflow:hidden; }
+/* Pantallas de espera y de código de la pantalla pública: logo y contenido centrados */
+#espera.activa, #codigo.activa { display:flex; flex-direction:column; align-items:center; gap:18px; padding-top:6vh; text-align:center; }
+#codigo .panel { width:100%; }

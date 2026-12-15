@@ -11,7 +11,7 @@ export const DEFAULTS = {
   // preguntas
   banco: true, custom: false, categorias: [], verPregunta: true,
   // sonido y apariencia
-  volumen: 80, silencio: false, donde: 'auto', tema: 'azul', fuente: 100, avisoSeg: 2.5,
+  pantalla: 'local', volumen: 80, silencio: false, donde: 'auto', tema: 'azul', fuente: 100, avisoSeg: 2.5,
 };
 
 const dec = (v, min, max, def) => { const n = Number(v); return Number.isFinite(n) ? Math.min(Math.max(n, min), max) : def; };
@@ -30,6 +30,7 @@ export function normalizar(c = {}) {
     mult: num(c.mult, 1, 3, 1), multFinal: num(c.multFinal, 1, 3, 1),
     banco: c.banco !== false, custom: !!c.custom,
     categorias: Array.isArray(c.categorias) ? c.categorias.map(String) : [], verPregunta: c.verPregunta !== false,
+    pantalla: c.pantalla === 'linea' ? 'linea' : 'local',
     volumen: num(c.volumen, 0, 100, d.volumen), silencio: !!c.silencio,
     donde: ['auto', 'anfitrion', 'publico', 'ambos'].includes(c.donde) ? c.donde : d.donde,
     tema: c.tema in TEMAS ? c.tema : d.tema, fuente: num(c.fuente, 80, 160, d.fuente), avisoSeg: dec(c.avisoSeg, 2, 5, d.avisoSeg),

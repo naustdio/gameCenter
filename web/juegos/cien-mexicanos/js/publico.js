@@ -1,12 +1,13 @@
-import { crearCanalLocal } from './channel.js';
+import { crearCanalLocal, crearCanalRealtime, esSalaEnLinea, limpiarSala } from './channel.js';
+import { crearDb } from '../../../shared/gc.js';
 import { pintarMarcador, pintarTablero, pintarStrikes, aplicarApariencia } from './render.js';
 import { configurarAudio, sonar, detener } from './audio.js';
 import { confetti } from './confetti.js';
 
 const $ = s => document.querySelector(s);
-const sala = new URLSearchParams(location.search).get('sala') || 'local';
+const sala = limpiarSala(new URLSearchParams(location.search).get('sala'));
 $('#sala').textContent = sala;
-const canal = crearCanalLocal(sala);
+let canal = null;
 let ui = { donde: 'auto' }, hayAnfitrion = false;
 
 function ir(id) { document.querySelectorAll('.pantalla').forEach(p => p.classList.toggle('activa', p.id === id)); }
@@ -14,7 +15,21 @@ function ir(id) { document.querySelectorAll('.pantalla').forEach(p => p.classLis
 // Los navegadores bloquean el audio hasta que el usuario interactúa con la página.
 $('#activar').onclick = () => { sonar('inicio'); detener('inicio'); $('#activar').remove(); };
 
-canal.alRecibir(m => {
+$('#form-codigo').addEventListener('submit', e => {
+  e.preventDefault();
+  const c = limpiarSala(new FormData(e.target).get('sala'));
+  if (!c) { const m = $('#codigo-msg'); m.hidden = false; m.textContent = 'El código tiene 4 o 6 letras y números. Revísalo en la pantalla del anfitrión.'; return; }
+  location.search = '?sala=' + c;
+});
+
+if (!sala) ir('codigo');
+else {
+  try { canal = esSalaEnLinea(sala) ? crearCanalRealtime(await crearDb(), sala) : crearCanalLocal(sala); }
+  catch { $('#conexion').textContent = '⚠ No se pudo conectar con el Game Center.'; }
+}
+
+canal?.alEstado(e => { $('#conexion').textContent = e === 'error' ? '⚠ Sin conexión con el servidor. Reintentando…' : ''; });
+canal?.alRecibir(m => {
   hayAnfitrion = true;
   if (m.t === 'estado') pintar(m.g, m.ui, m.fin);
   else if (m.t === 'sfx') reproducir(m);
@@ -75,5 +90,4 @@ function pintar(g, nuevaUi, fin) {
   pintarStrikes($('#strikes'), g.strikes);
 }
 
-canal.enviar({ t: 'hola' });
-addEventListener('beforeunload', () => canal.enviar({ t: 'adios' }));
+canal?.anunciarPublica();

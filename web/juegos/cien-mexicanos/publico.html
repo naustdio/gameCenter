@@ -12,7 +12,18 @@
 <div id="aviso" class="aviso-pantalla" hidden><div class="aviso-x"></div><div class="aviso-txt"></div></div>
 <button id="activar" class="btn grande">Haz clic para activar el sonido</button>
 
-<main id="espera" class="pantalla activa"><img class="logo" src="img/logo-100.png" alt=""><p>Esperando al anfitrión… <b id="sala"></b></p></main>
+<main id="espera" class="pantalla activa"><img class="logo" src="img/logo-100.png" alt=""><p>Esperando al anfitrión… sala <b id="sala"></b></p><p id="conexion" class="aviso"></p></main>
+
+<main id="codigo" class="pantalla">
+  <img class="logo" src="img/logo-100.png" alt="">
+  <form id="form-codigo" class="panel ancho">
+    <label>Escribe el código de sala que aparece en la pantalla del anfitrión
+      <input name="sala" maxlength="6" autocomplete="off" autocapitalize="characters" required style="text-transform:uppercase;font-size:2rem;text-align:center;letter-spacing:.3em">
+    </label>
+    <p id="codigo-msg" class="aviso" hidden></p>
+    <div class="botones"><button class="btn grande">Entrar</button></div>
+  </form>
+</main>
 
 <main id="juego" class="pantalla">
   <header class="marcador"><div id="familias" class="familias"></div></header>

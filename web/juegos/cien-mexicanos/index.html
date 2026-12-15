@@ -55,6 +55,15 @@
       <label class="check"><input type="checkbox" name="verPregunta"> Mostrar la pregunta en la pantalla pública</label>
       <button type="button" class="btn" id="btn-historial">Reiniciar historial de preguntas jugadas</button>
     </details>
+    <details open><summary>Pantalla pública</summary>
+      <label>¿Dónde se verá?
+        <select name="pantalla">
+          <option value="local">En esta computadora (ventana nueva para el proyector)</option>
+          <option value="linea">En otro dispositivo (TV, tablet): por Wi‑Fi o internet, con código de sala</option>
+        </select>
+      </label>
+      <small>La opción "otro dispositivo" necesita que el Game Center esté encendido y que ambos equipos lleguen a él (la misma red Wi‑Fi sirve).</small>
+    </details>
     <details><summary>Sonido y apariencia</summary>
       <label>Volumen <input name="volumen" type="range" min="0" max="100"></label>
       <label class="check"><input type="checkbox" name="silencio"> Silenciar todo</label>
@@ -84,6 +93,13 @@
     <label class="mini">Multiplicador <select id="mult"><option value="1">x1</option><option value="2">x2</option><option value="3">x3</option></select></label>
     <small id="estado-publica"></small>
   </div>
+  <section id="sala-linea" class="panel ancho" hidden>
+    <h3>Pantalla pública en otro dispositivo</h3>
+    <p>1. En la TV o tablet abre: <b id="sala-url"></b></p>
+    <p>2. Escribe el código de sala: <b id="sala-codigo" class="codigo"></b></p>
+    <p id="sala-aviso" class="aviso" hidden></p>
+    <div class="botones"><button type="button" class="btn" id="sala-copiar">Copiar enlace directo</button></div>
+  </section>
   <div id="robo" class="robo" hidden>¡Oportunidad de robo!</div>
   <div id="robo-ctl" class="robo-ctl" hidden></div>
   <h2 id="pregunta" class="pregunta"></h2>

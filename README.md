@@ -17,12 +17,13 @@ Plataforma que reúne todos los juegos: **un solo sitio** (`web/`), **una sola i
 ## Ver el sitio
     cd ~/Proyectos/game-center/web && python3 -m http.server 8000
     # catálogo: http://localhost:8000/   ·   administración: http://localhost:8000/admin/
+    # desde otro dispositivo de la red: http://<IP de esta computadora>:8000/  (el sitio deduce la dirección del Game Center del nombre con que se abre)
 
 ## Pruebas
 - Lógica del juego: `cd web/juegos/cien-mexicanos && node --test test/engine.test.mjs`
 - Lógica de la IA: `node --test test/ia.test.mjs`
 - Seguridad de la base (pgTAP): ver "Pruebas de la base" abajo.
-- Navegador real (Playwright): `web/test/e2e/gamecenter.mjs` (catálogo, acceso por enlace, administración) y `web/juegos/cien-mexicanos/test/e2e/partida.mjs` (partida completa).
+- Navegador real (Playwright): `web/test/e2e/gamecenter.mjs` (catálogo, acceso por enlace, administración), `web/juegos/cien-mexicanos/test/e2e/partida.mjs` (partida completa) y `.../sala-linea.mjs` (anfitrión y TV en navegadores aislados).
 
 ## Agregar un juego
 1. Carpeta `web/juegos/<juego>/` con sus páginas; que enlacen `../../shared/gc.css` y usen `../../shared/gc.js` y `env.js`.
