@@ -13,6 +13,11 @@ Plataforma que reúne todos los juegos: **un solo sitio** (`web/`), **una sola i
       admin/                administración común: pestañas Juegos e IA (proveedores y buscador)
       shared/               gc.css (estilos azul y dorado), admin.css, env.js (conexión), gc.js (utilidades y acceso)
       juegos/<juego>/       cada juego con sus páginas, js, css, img y mp3
+
+Piezas compartidas (`web/shared/`, módulos ES que cada juego importa; 100 Mexicanos las reexporta desde `js/`):
+- `sala.js`: código de sala, canal local (BroadcastChannel) y en línea (Realtime) con presencia por rol, prefijo por juego (`mx`, `cg`) y canal privado por jugador (`crearCanalPrivado`, `idPrivado`).
+- `audio.js` (`crearAudio` con el mapa de sonidos del juego), `confetti.js`, `cola.js` (`barajar`, `ColaPreguntas` con campo clave configurable) y `almacen.js` (`store` sobre localStorage).
+- Pruebas: `node --test web/shared/test/*.test.mjs`.
     supabase/               migraciones, pruebas pgTAP y la función Edge `ia`
 
 ## Ver el sitio
