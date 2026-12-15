@@ -11,7 +11,7 @@ Objetivo: que 100 Mexicanos Dijeron lleve un flujo y ritmo guiado (barra de paso
 - [x] E1 Iconos (Phosphor regular 2.1.1, sprite web/shared/iconos.svg; e2e 28+21+25+17+22+20, auditoría 0 hallazgos): librería de iconos de trazo uniforme, copiada al proyecto (sin internet), reemplaza ✗ ✓ ⏱ 📺 📱 🏆 🔔 etc. en todas las pantallas.
 - [x] E2 (61 unitarias; e2e 28+21+25+17+22+49+20; auditoría 106 estados, 0 hallazgos) Registro con nombres + barra de pasos + cara a cara guiado con relojes de 5 s.
 - [x] E3 (91 unitarias; e2e 28+21+25+17+22+50+20+59; auditoría 128 estados 0 hallazgos) Juego guiado: turnos por integrante, strikes por tiempo/error, robo, puntos y siguiente ronda (auto/manual).
-- [ ] E4 Ronda final con jugadores elegidos del registro.
+- [ ] E4 (en curso) Ronda final con jugadores elegidos del registro + "Pasar y volver" (si sobra tiempo se regresa a las preguntas pasadas).
 Ruta: E1 delegada a un escritor (muchos archivos). Pruebas: auditoria-diseno.mjs 0 hallazgos + suites e2e en verde.
 
 ## E2 — Especificación (registro + barra de pasos + cara a cara guiado)
@@ -62,3 +62,11 @@ Idea: tras el cara a cara el juego "se lleva solo": cada integrante de la famili
 
 ### Pruebas
 - Unitarias de todo lo del motor. e2e nuevo `web/juegos/cien-mexicanos/test/e2e/juego-guiado.mjs`: ronda completa guiada (turnos por integrante, tiempo agotado = strike, 3 strikes -> robo -> cierre -> resumen -> siguiente ronda automática y manual), modo libre sin automatismos, tiempos cortos configurados para que sea rápido. Los e2e existentes deben pasar (poner `modoGuiado:false` o `entreRondas:'manual'` en ellos solo si es necesario y explicarlo).
+
+
+## E4 — Especificación (ronda final: jugadores del registro y "pasar y volver")
+Petición del usuario (probando E3): "en la ronda final, si le queda tiempo, ¿puede regresar a la pregunta que pasó?". Hoy "No sabe/pasar" fija 0 puntos y avanza sin volver.
+- **Pasar y volver:** nuevo botón "Pasar (volver después)": la pregunta queda pendiente (`f.resp[jugador][i]` sin definir) y el turno sigue con la siguiente sin responder; tras la última, si hay pendientes y queda tiempo, se regresa a la primera pendiente (en orden) y así hasta que no queden o se acabe el tiempo (lo pendiente suma 0). "No sabe (0 puntos)" se conserva como respuesta definitiva en 0. La regla del jugador 2 (no repetir la respuesta del 1 en la misma pregunta) se mantiene. Cuando ya no hay pendientes el turno termina solo.
+- **Jugadores desde el registro:** al ofrecer la ronda final la familia ganadora elige sus 2 jugadores de su lista de integrantes (por defecto los dos primeros del orden, capitán primero); el anfitrión puede cambiarlos con selectores en la pantalla "listo"; sin integrantes sigue como "jugador 1/2". La TV y el anfitrión muestran sus nombres ("Ana" / "Beto") en lugar de "jugador 1/2".
+- **TV:** las preguntas pasadas se marcan como pendientes (ícono/etiqueta "pasada") y la fila actual salta de nuevo a ellas; el reloj sigue igual.
+- Pruebas: unitarias del motor primero (RED), e2e nuevo `ronda-final-pasar.mjs` (pasar, volver, repetida del jugador 2, tiempo agotado con pendientes en 0, nombres elegidos) y los existentes (ronda-final 22) en verde; auditoría de diseño 0 hallazgos (agregar estados).
