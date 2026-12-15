@@ -229,3 +229,33 @@ body.vista-zumbador:has(#registro.activa) { overflow:auto; }
 .codigo { display:inline-block; white-space:nowrap; }
 #espera .roster-lista { font-size:clamp(1.05rem,3.2vh,1.8rem); }
 #espera .roster-fam h3 { font-size:clamp(1.1rem,3.6vh,2rem); }
+
+/* Ritmo vertical de la pantalla pública: el espacio crece con la altura de la pantalla (antes todo quedaba pegado) */
+.vista-publica { --sp: clamp(8px, 1.6vh, 22px); }
+.vista-publica #juego.activa { gap: var(--sp); padding: var(--sp) clamp(16px, 3vw, 48px) 56px; }
+.vista-publica .barra { padding: var(--sp) clamp(16px, 3vw, 48px) 0; }
+.vista-publica .que-sigue { margin-top: var(--sp); }
+.vista-publica #juego .marcador { margin-top: calc(var(--sp) * .5); }
+.vista-publica #juego .familias { display: flex; justify-content: center; gap: clamp(14px, 3vw, 40px); }
+.vista-publica #juego .familia { padding: clamp(6px, 1.2vh, 14px) clamp(12px, 1.6vw, 24px); }
+.vista-publica #juego .centro { gap: clamp(12px, 2vw, 28px); margin: calc(var(--sp) * .5) 0; }
+.vista-publica #juego .banco { padding: clamp(3px, .8vh, 8px) clamp(16px, 2vw, 28px); }
+.vista-publica #juego .cara-pub { display: flex; flex-direction: column; align-items: center; gap: calc(var(--sp) * .6); padding: calc(var(--sp) * .8) clamp(14px, 2vw, 28px); max-width: min(100%, 900px); }
+.vista-publica .cara-vs { gap: clamp(12px, 2vw, 28px); }
+.vista-publica .cara-eq { padding: clamp(3px, .8vh, 8px) clamp(12px, 1.6vw, 22px); }
+.vista-publica #juego .pregunta { margin: calc(var(--sp) * .4) 0; }
+.vista-publica #juego .tablero { gap: clamp(6px, 1.3vh, 14px); }
+.vista-publica #juego .strikes { margin-top: calc(var(--sp) * .5); }
+
+/* TV de 720p o menos: el tablero manda; se quita lo repetido y se compacta el encabezado */
+@media (max-height: 820px) {
+  .vista-publica { --sp: 11px; }
+  body.vista-publica:has(#cara-pub:not([hidden])) .que-sigue { display: none; }   /* el banner del cara a cara ya dice lo mismo */
+  .vista-publica #cara-pub .cara-titulo { display: none; }
+  .vista-publica #juego .cara-pub { padding: 6px 14px; gap: 4px; }
+  .vista-publica #juego .marcador { margin-top: 10px; }
+  .vista-publica #juego .centro { margin: 4px 0 8px; }
+  .vista-publica #juego .strikes { height: 4vh; }
+  .vista-publica #juego.activa { padding-bottom: 40px; }
+  .vista-publica #juego .tablero { min-height: 36vh; }
+}
