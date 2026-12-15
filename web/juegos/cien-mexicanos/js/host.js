@@ -265,7 +265,14 @@ function registroDeCelular(m) {
 function tarjetaRegistro(f, i) {
   const card = document.createElement('section'), cab = document.createElement('div'), h = document.createElement('h3'), cuenta = document.createElement('small'), ul = document.createElement('ul');
   card.className = 'reg-fam'; card.style.setProperty('--c', f.color); card.dataset.fam = i;
-  cab.className = 'reg-cab'; h.textContent = f.nombre;
+  cab.className = 'reg-cab';
+  const nomFam = Object.assign(document.createElement('input'), { type: 'text', className: 'reg-fam-nombre', value: f.nombre, maxLength: G.MAX_NOMBRE });
+  nomFam.setAttribute('aria-label', `Nombre de la familia ${i + 1}`);
+  nomFam.onchange = () => {      // el nombre de la familia se cambia aquí mismo, sin repintar (no se pierde el foco)
+    const t = G.limpiarNombre(nomFam.value); if (t) { f.nombre = t; if (config.equipos[i]) config.equipos[i].nombre = t; guardarConfig(config); emitir(); }
+    nomFam.value = f.nombre;
+  };
+  h.append(nomFam);
   cuenta.textContent = `${f.miembros.length} de ${G.MAX_MIEMBROS}`;
   cab.append(h, cuenta);
   ul.className = 'reg-lista';

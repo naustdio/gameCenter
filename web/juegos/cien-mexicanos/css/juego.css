@@ -259,3 +259,9 @@ body.vista-zumbador:has(#registro.activa) { overflow:auto; }
   .vista-publica #juego.activa { padding-bottom: 40px; }
   .vista-publica #juego .tablero { min-height: 36vh; }
 }
+
+/* Nombre de la familia editable en el registro: se ve como título, con borde al enfocar */
+.reg-cab h3 { flex:1; min-width:0; }
+.reg-fam-nombre { width:100%; font:inherit; font-weight:700; color:#fff; background:#ffffff14; border:2px solid #ffffff33; border-radius:10px; padding:6px 12px; min-height:44px; }
+.reg-fam-nombre:focus { border-color:var(--dorado); outline:none; background:#ffffff22; }
+.reg-aviso-nombre { margin:0 0 12px; color:#fffb; text-align:center; }

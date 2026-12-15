@@ -47,6 +47,9 @@ ok('la TV marca el paso "Registro"', await txt(tv, '#pasos .paso.actual') === 'R
 const agregar = async (fam, nombre) => { const i = fam.locator('.reg-add input'); await i.fill(nombre); await i.press('Enter'); };
 await agregar(host.locator('.reg-fam[data-fam="0"]'), 'Ana');
 await agregar(host.locator('.reg-fam[data-fam="1"]'), 'Luis');
+await host.locator('.reg-fam[data-fam="0"] .reg-fam-nombre').fill('Los Pérez'); await host.locator('.reg-fam[data-fam="0"] .reg-fam-nombre').press('Enter'); await host.locator('.reg-fam[data-fam="1"] .reg-fam-nombre').click();
+ok('el anfitrión cambia el nombre de la familia en el registro y la TV lo muestra', await host.locator('.reg-fam[data-fam="0"] .reg-fam-nombre').inputValue() === 'Los Pérez' && await tv.waitForFunction(() => document.body.textContent.includes('Los Pérez'), null, { timeout: 8000 }).then(() => true, () => false));
+await host.locator('.reg-fam[data-fam="0"] .reg-fam-nombre').fill('Familia 1'); await host.locator('.reg-fam[data-fam="0"] .reg-fam-nombre').press('Enter');   // se devuelve el nombre para el resto de la prueba
 ok('el anfitrión agrega integrantes (el primero queda de capitán)', (await host.locator('.reg-fam[data-fam="0"] .reg-fila.capitan input').inputValue()) === 'Ana' && await host.locator('.reg-fam[data-fam="1"] .reg-fila').count() === 1);
 await agregar(host.locator('.reg-fam[data-fam="0"]'), 'ana');
 ok('un nombre repetido en la misma familia se rechaza con aviso', (await txt(host, '#reg-aviso')).includes('ya está registrado') && await host.locator('.reg-fam[data-fam="0"] .reg-fila').count() === 1, await txt(host, '#reg-aviso'));
