@@ -9,7 +9,7 @@ Segundo juego del Game Center: mímica (un actor ve la palabra en su celular, su
 - Puntos: dificultad 1/2/3 + bono de rapidez; fin por N rondas o por meta de puntos (a elegir); juez: actor o anfitrión (el primero cuenta); rebote opcional; modalidades: gestos, sonidos, una palabra, caras/emojis.
 
 ## Entregas
-- [ ] E1 Datos y administración: esquema `caras_y_gestos`, migraciones, banco inicial, catálogo, módulo de IA, panel admin, refactor `web/shared/` (100 Mexicanos intacto).
+- [~] E1 Datos y administración (E1a lista: pgTAP 24+7+8+12, ia 17, admin e2e 53, gamecenter 22, auditoría 160 estados 0 hallazgos; falta E1b refactor shared): esquema `caras_y_gestos`, migraciones, banco inicial, catálogo, módulo de IA, panel admin, refactor `web/shared/` (100 Mexicanos intacto).
 - [ ] E2 Juego base: registro, modo tiempo, actor privado, juez doble, TV con revelado y marcador, fin por rondas.
 - [ ] E3 Variantes y pulido: modo palabra, fin por puntos, rebote, modalidades, bono, sonidos, auditoría, docs.
 

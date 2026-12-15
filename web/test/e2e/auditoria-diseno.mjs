@@ -6,7 +6,8 @@ import fs from 'node:fs';
 
 const SITIO = (process.argv[2] ?? 'http://127.0.0.1:8766').replace(/\/$/, '');
 const OUT = process.argv[3] ?? './auditoria';
-const JUEGO = `${SITIO}/juegos/cien-mexicanos`;
+const JUEGOS = ['cien-mexicanos', 'caras-y-gestos'];   // juegos con administración propia que se auditan (la partida completa sigue siendo de 100 Mexicanos)
+const JUEGO = `${SITIO}/juegos/${JUEGOS[0]}`;
 const EMAIL = 'javier.enriquezrey@gmail.com';
 fs.mkdirSync(OUT, { recursive: true });
 const resultados = [];
@@ -109,6 +110,26 @@ for (const vp of VPS) {
     await p.click('[data-tab="ia"]'); await p.waitForSelector('#ia-lista'); await marcar(p, vp, 'admin-hub-ia');
     await p.goto(`${JUEGO}/admin.html`); await p.waitForSelector('#panel.activa', { timeout: 15000 });
     for (const t of ['pendiente', 'aprobada', 'rechazada', 'nueva', 'ia']) { await p.click(`[data-tab="${t}"]`); await new Promise(r => setTimeout(r, 900)); await marcar(p, vp, `admin-juego-${t}`); }
+    await c.close();
+  });
+
+  // ---- 2b. Administración de Caras y Gestos: se crean dos palabras de prueba (una pendiente y otra rechazada) para medir las tarjetas con todos sus botones y se borran al final
+  await intentar(`${vp.nombre}: administración de Caras y Gestos`, async () => {
+    const c = await ctx(); const p = await c.newPage(); await loginAdmin(p);
+    await p.goto(`${SITIO}/juegos/${JUEGOS[1]}/admin.html`); await p.waitForSelector('#panel.activa', { timeout: 15000 });
+    const tocar = codigo => p.evaluate(async codigo => { const { crearDb } = await import('/shared/gc.js'); return new Function('db', `return (${codigo})(db)`)(await crearDb('caras_y_gestos')); }, codigo);   // ejecuta `async db => ...` en la página, con la sesión del administrador
+    await tocar(`async db => { const { data: c } = await db.from('categorias').select('id').eq('slug', 'animales').single();
+      await db.from('palabras').insert([
+        { texto: 'Auditoría pendiente de revisar con un texto largo', categoria_id: c.id, dificultad: 'media', tipo: 'general', estado: 'pendiente', origen: 'ia', confianza: 'baja' },
+        { texto: 'Auditoría rechazada', categoria_id: c.id, dificultad: 'dificil', tipo: 'cara', emoji: '🥹', estado: 'rechazada', origen: 'manual' }]); }`);
+    try {
+      for (const t of ['pendiente', 'aprobada', 'rechazada']) { await p.click(`[data-tab="${t}"]`); await new Promise(r => setTimeout(r, 900)); await marcar(p, vp, `admin-caras-${t}`); }
+      await p.click('[data-tab="nueva"]'); await marcar(p, vp, 'admin-caras-nueva-palabra');
+      await p.selectOption('#n-tipo', 'cara'); await marcar(p, vp, 'admin-caras-nueva-cara');
+      await p.click('[data-tab="ia"]'); await p.waitForSelector('#gen-categorias input'); await marcar(p, vp, 'admin-caras-ia');
+    } finally {
+      await tocar(`async db => { await db.from('palabras').delete().like('texto', 'Auditoría %'); }`);
+    }
     await c.close();
   });
 

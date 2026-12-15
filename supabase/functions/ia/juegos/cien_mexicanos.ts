@@ -2,13 +2,14 @@ import { extraerJson } from '../util.ts';
 import type { Resultado } from '../buscadores.ts';
 
 export const esquema = 'cien_mexicanos';
+export const maxN = 10;   // preguntas por petición
 
 export type PreguntaIA = {
   id?: string; titulo: string; tematica: string; confianza: 'alta' | 'media' | 'baja'; nota: string;
   fuentes: string[]; respuestas: { texto: string; puntos: number }[];
 };
 
-export function consultas(tematicas: string[]): string[] {
+export function consultas(tematicas: string[], _opciones?: unknown): string[] {
   const t = tematicas.length ? tematicas.join(' ') : 'costumbres y vida cotidiana';
   return [`encuesta México ${t} respuestas más comunes`, `qué hacen los mexicanos ${t} estadísticas`];
 }
@@ -56,7 +57,7 @@ export function parsear(texto: string): unknown[] {
 }
 
 // Devuelve la pregunta normalizada o el motivo del rechazo. `permitidas` = URLs de las fuentes entregadas (null = no hubo búsqueda).
-export function validar(x: any, permitidas: Set<string> | null, slugs: Set<string>): { ok: true; q: PreguntaIA } | { ok: false; motivo: string } {
+export function validar(x: any, permitidas: Set<string> | null, slugs: Set<string>, _opciones?: unknown): { ok: true; q: PreguntaIA } | { ok: false; motivo: string } {
   const titulo = typeof x?.titulo === 'string' ? x.titulo.trim() : '';
   if (titulo.length < 5 || titulo.length > 300) return { ok: false, motivo: 'título inválido' };
   const rs = Array.isArray(x.respuestas) ? x.respuestas : [];
@@ -112,3 +113,8 @@ export async function contexto(db: any): Promise<{ existentes: string[]; slugs: 
   ]);
   return { existentes: (ps ?? []).map((p: any) => p.titulo), slugs: (ts ?? []).map((t: any) => t.slug) };
 }
+
+// Lo que `generar` devuelve al navegador por cada elemento creado.
+export const resumen = (q: PreguntaIA) => ({ id: q.id, titulo: q.titulo, tematica: q.tematica, respuestas: q.respuestas });
+// Nombre corto para la lista de descartadas.
+export const etiqueta = (x: any): string => String(x?.titulo ?? '?');

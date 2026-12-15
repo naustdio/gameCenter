@@ -106,8 +106,9 @@ const acciones: Record<string, (b: any, userId: string) => Promise<unknown>> = {
   async generar(b, userId) {
     const juego = juegos[b.juego];
     if (!juego) throw new Falla('Juego desconocido');
-    const n = Math.min(Math.max(parseInt(b.n, 10) || 5, 1), 10);
+    const n = Math.min(Math.max(parseInt(b.n, 10) || 5, 1), juego.maxN);
     const tematicas: string[] = Array.isArray(b.tematicas) ? b.tematicas.slice(0, 5).map(String) : [];
+    const opciones = b.opciones && typeof b.opciones === 'object' ? b.opciones : {};   // filtros propios de cada juego (p. ej. dificultad)
     const desde = new Date(Date.now() - 24 * 3600_000).toISOString();
     const { data: previas } = await gc.from('ia_generaciones').select('pedidas').eq('juego', b.juego).gte('created_at', desde);
     if ((previas ?? []).reduce((a: number, r: any) => a + r.pedidas, 0) + n > LIMITE_DIARIO) throw new Falla(`Límite diario alcanzado (${LIMITE_DIARIO} preguntas por día)`, 429);
@@ -124,33 +125,33 @@ const acciones: Record<string, (b: any, userId: string) => Promise<unknown>> = {
       let fuentes: Resultado[] = [];
       if (bus) {
         const kb = await secreto(bus.secret_id);
-        const lotes = await Promise.allSettled(juego.consultas(tematicas).map(c => buscar(bus.tipo as TipoBuscador, kb, c)));
+        const lotes = await Promise.allSettled(juego.consultas(tematicas, opciones).map(c => buscar(bus.tipo as TipoBuscador, kb, c)));
         const vistas = new Set<string>();
         for (const l of lotes) if (l.status === 'fulfilled') for (const r of l.value) if (/^https?:\/\//.test(r.url) && !vistas.has(r.url)) { vistas.add(r.url); fuentes.push(r); }
         fuentes = fuentes.slice(0, 12);
       }
       const ctx = await juego.contexto(db);
-      const texto = await llamar(prov as Proveedor, llave, reglas.contenido, juego.prompt({ n, tematicas, fuentes, ...ctx }), 90_000, sesion);
+      const texto = await llamar(prov as Proveedor, llave, reglas.contenido, juego.prompt({ n, tematicas, fuentes, opciones, ...ctx }), 90_000, sesion);
       const items = juego.parsear(texto);
       const permitidas = bus ? new Set(fuentes.map(f => f.url)) : null;
       const slugs = new Set(ctx.slugs);
-      const descartadas: { titulo: string; motivo: string }[] = [];
+      const descartadas: { titulo: string; motivo: string }[] = [];   // `titulo` = juego.etiqueta(elemento)
       let validas: any[] = [];
       for (const it of items) {
-        const r = juego.validar(it, permitidas, slugs);
-        if (r.ok) validas.push(r.q); else descartadas.push({ titulo: String((it as any)?.titulo ?? '?'), motivo: r.motivo });
+        const r = juego.validar(it, permitidas, slugs, opciones);
+        if (r.ok) validas.push(r.q); else descartadas.push({ titulo: juego.etiqueta(it), motivo: r.motivo });
       }
       if (b.verificar !== false && validas.length) {
         try {
           const v = extraerJson(await llamar(prov as Proveedor, llave, juego.systemVerificador(fuentes.length > 0), juego.promptVerificacion(validas, fuentes), 90_000, sesion));
           const fuera = new Map<number, string>((v.descartar ?? []).map((d: any) => [Number(d.indice), String(d.motivo ?? 'verificador')]));
-          validas = validas.filter((q, i) => { if (fuera.has(i)) { descartadas.push({ titulo: q.titulo, motivo: 'verificador: ' + fuera.get(i) }); return false; } return true; });
+          validas = validas.filter((q, i) => { if (fuera.has(i)) { descartadas.push({ titulo: juego.etiqueta(q), motivo: 'verificador: ' + fuera.get(i) }); return false; } return true; });
         } catch { /* si el verificador falla se conservan las válidas: igual entran como pendientes */ }
       }
       const guardadas = await juego.guardar(db, validas, userId);
       const creadas = guardadas.length;
       await gc.from('ia_generaciones').insert({ ...log, creadas });
-      return { ok: true, pedidas: n, recibidas: items.length, creadas, preguntas: guardadas.map(q => ({ id: q.id, titulo: q.titulo, tematica: q.tematica, respuestas: q.respuestas })), descartadas, con_busqueda: !!bus, fuentes: fuentes.length };
+      return { ok: true, pedidas: n, recibidas: items.length, creadas, preguntas: guardadas.map(q => juego.resumen(q)), descartadas, con_busqueda: !!bus, fuentes: fuentes.length };
     } catch (e) {
       await gc.from('ia_generaciones').insert({ ...log, creadas: 0, error: recortar(e instanceof Error ? e.message : 'Error', 300) });
       throw e;

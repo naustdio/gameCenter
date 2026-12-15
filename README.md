@@ -5,6 +5,7 @@ Plataforma que reúne todos los juegos: **un solo sitio** (`web/`), **una sola i
 | Juego | Carpeta | Esquema |
 |---|---|---|
 | 100 Mexicanos Dijeron | `web/juegos/cien-mexicanos/` | `cien_mexicanos` |
+| Caras y Gestos (en construcción: por ahora datos, IA y administración) | `web/juegos/caras-y-gestos/` | `caras_y_gestos` |
 
 ## Estructura
     web/
@@ -21,7 +22,7 @@ Plataforma que reúne todos los juegos: **un solo sitio** (`web/`), **una sola i
 
 ## Pruebas
 - Lógica del juego: `cd web/juegos/cien-mexicanos && node --test test/engine.test.mjs`
-- Lógica de la IA: `node --test test/ia.test.mjs`
+- Lógica de la IA (100 Mexicanos y Caras y Gestos): `node --test test/ia.test.mjs`
 - Seguridad de la base (pgTAP): ver "Pruebas de la base" abajo.
 - Diseño: `web/test/e2e/auditoria-diseno.mjs <URL> <carpeta>` recorre todas las pantallas en escritorio y celular, mide encimados, desbordes y espacios apretados y guarda capturas (debe dar 0 hallazgos).
 - Navegador real (Playwright): `web/test/e2e/gamecenter.mjs` (catálogo, acceso por enlace, administración), `web/juegos/cien-mexicanos/test/e2e/partida.mjs` (partida completa) y `.../sala-linea.mjs` (anfitrión y TV en navegadores aislados).
@@ -56,7 +57,8 @@ Se configura desde `web/admin/` → pestaña **IA** (solo administrador); cada j
 - Buscador web opcional (Tavily o Brave) independiente del proveedor: sus resultados se entregan a la IA como FUENTES y el servidor rechaza cualquier pregunta que cite otra cosa.
 - Reglas de generación por juego, editables y versionadas (`game_center.ia_reglas`); el servidor además valida el formato (5 respuestas distintas, puntos ordenados, suma 85-100) y hace una pasada de verificación.
 - Todo lo generado entra como **pendiente** (`origen = 'ia'`) hasta que el administrador lo apruebe. Límite diario: `IA_LIMITE_DIARIO` (50 preguntas por juego).
-- Para un juego nuevo: añadir un módulo en `supabase/functions/ia/juegos/` y registrarlo en `mod.ts`.
+- Para un juego nuevo: añadir un módulo en `supabase/functions/ia/juegos/` que cumpla la interfaz `ModuloJuego` de `mod.ts` (`consultas`, `contexto`, `prompt`, `parsear`, `validar`, `systemVerificador`, `promptVerificacion`, `guardar`, `resumen`, `etiqueta`, `esquema`, `maxN`) y registrarlo allí. `generar` acepta `opciones` propias del juego (p. ej. `{dificultad, tipo}` en Caras y Gestos).
+- Caras y Gestos: banco inicial de ~180 palabras y caras (`data/caras_y_gestos/palabras.json`, importado como aprobado con origen `migracion` para revisarlo en su administración `web/juegos/caras-y-gestos/admin.html`). e2e de su administración: `web/juegos/caras-y-gestos/test/e2e/admin.mjs` (enciende `scripts/mock-ia.mjs` si hace falta).
 
 Pruebas: `node --test test/ia.test.mjs` (lógica), `node scripts/mock-ia.mjs` (proveedor falso, llave `sk-test-123`, URL base desde Docker `http://host.docker.internal:55999/v1`).
 
