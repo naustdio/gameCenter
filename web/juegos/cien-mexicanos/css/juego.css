@@ -98,3 +98,24 @@ body.vista-zumbador { overflow:hidden; touch-action:manipulation; -webkit-user-s
 #cara-celulares { margin:0; }
 .zumbador-btn.gano:disabled { opacity:1; filter:none; background:var(--dorado); color:#111; border-color:#fff; animation:pop .3s; }
 .zmsg { margin-top:14px; }
+
+/* Ronda final */
+.rf-reloj { position:fixed; right:24px; bottom:24px; font-size:4rem; background:#000a; border:3px solid var(--dorado); border-radius:16px; padding:6px 22px; z-index:40; }
+.rf-reloj.urgente { color:var(--rojo); border-color:var(--rojo); }
+.rf-reloj[hidden] { display:none; }
+table.rf-host { width:100%; border-collapse:collapse; }
+.rf-host th, .rf-host td { border-bottom:1px solid #fff3; padding:6px 8px; text-align:left; }
+.rf-host tr.actual td { background:#f4c43033; }
+.rf-host tfoot td { font-weight:700; color:var(--dorado); }
+#rondafinal.activa { display:flex; flex-direction:column; height:100vh; padding:10px 16px 56px; gap:8px; max-width:1200px; }   /* abajo queda espacio para el botón de sonido */
+.rf-cab { text-align:center; color:var(--dorado); font-weight:900; letter-spacing:.08em; font-size:clamp(1rem,3.4vh,1.8rem); }
+.rf-tabla { flex:1; min-height:0; display:grid; grid-template-rows:repeat(5, minmax(0,1fr)); gap:1vh; }
+.rf-fila { display:grid; grid-template-columns:2fr 1fr 1fr; gap:10px; align-items:stretch; }
+.rf-fila > div { display:flex; align-items:center; padding:0 14px; border-radius:10px; border:3px solid var(--dorado); background:var(--azul2); font-size:clamp(.9rem,3vh,1.7rem); min-width:0; overflow:hidden; }
+.rf-fila .rf-c { justify-content:center; background:#0007; color:#fff; }
+.rf-fila .rf-c.visible { background:linear-gradient(#ffe27a,#f4c430); color:#111; font-weight:700; }
+.rf-fila .rf-c.oculta-col { opacity:.35; }
+.rf-fila.actual > div:first-child { box-shadow:0 0 0 3px #fff, 0 0 24px var(--dorado); }
+.rf-totales { text-align:center; font-size:clamp(1rem,3.6vh,2rem); color:var(--dorado); font-weight:700; min-height:1.2em; }
+.rf-msg { text-align:center; font-size:clamp(1.1rem,4.4vh,2.4rem); min-height:1.2em; }
+.rf-msg.gano { color:var(--dorado); font-weight:900; animation:pop .4s; }

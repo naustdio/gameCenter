@@ -63,6 +63,19 @@
       <label class="check"><input type="checkbox" name="verPregunta"> Mostrar la pregunta en la pantalla pública</label>
       <button type="button" class="btn" id="btn-historial">Reiniciar historial de preguntas jugadas</button>
     </details>
+    <details><summary>Ronda final</summary>
+      <label>¿Ofrecer la ronda final al terminar la partida?
+        <select name="rondaFinal"><option value="si">Sí (botón "Ronda final" en la pantalla final)</option><option value="no">No</option></select>
+      </label>
+      <div class="fila">
+        <label>Segundos del jugador 1<input name="finalSegJ1" type="number" min="5" max="60"></label>
+        <label>Segundos del jugador 2<input name="finalSegJ2" type="number" min="5" max="90"></label>
+      </div>
+      <div class="fila">
+        <label>Puntos para ganar el premio<input name="finalMeta" type="number" min="50" max="1000" step="50"></label>
+        <label>Premio (opcional, se muestra al ganar)<input name="finalPremio" maxlength="60" placeholder="p. ej. Una pizza familiar"></label>
+      </div>
+    </details>
     <details open><summary>Pantalla pública</summary>
       <label>¿Dónde se verá?
         <select name="pantalla">
@@ -136,11 +149,25 @@
   </footer>
 </section>
 
+<section id="rfinal" class="pantalla">
+  <h2>Ronda final</h2>
+  <p id="rf-estado" style="text-align:center"></p>
+  <div id="rf-fam" class="botones" hidden><label>Familia que juega <select id="rf-familia"></select></label></div>
+  <div id="rf-turno" class="panel ancho" hidden>
+    <h3 id="rf-pregunta"></h3>
+    <div id="rf-resp" class="lista"></div>
+    <div class="botones"><button class="btn" id="rf-nosabe">No sabe / pasar</button></div>
+  </div>
+  <div id="rf-reloj" class="rf-reloj" hidden></div>
+  <div id="rf-tabla" class="panel ancho"></div>
+  <div id="rf-acc" class="botones"></div>
+</section>
+
 <section id="final" class="pantalla">
   <h2>¡Fin del juego!</h2>
   <p id="ganador" class="ganador"></p>
   <div id="resumen" class="panel"></div>
-  <div class="botones"><button class="btn grande" data-ir="config">Jugar otra vez</button><button class="btn" data-ir="menu">Menú</button></div>
+  <div class="botones"><button class="btn grande" id="btn-rf" hidden>Ronda final</button><button class="btn grande" data-ir="config">Jugar otra vez</button><button class="btn" data-ir="menu">Menú</button></div>
 </section>
 
 <script type="module" src="js/host.js"></script>

@@ -98,7 +98,7 @@ function escribirForm(c) {
   f.nEquipos.value = c.equipos.length;
   $('#equipos').replaceChildren(...[0, 1, 2, 3].map(filaEquipo));
   [0, 1, 2, 3].forEach(i => { f['eq' + i].value = c.equipos[i]?.nombre || `Familia ${i + 1}`; f['col' + i].value = c.equipos[i]?.color || G.COLORES[i]; });
-  for (const k of ['strikes', 'segundos', 'modo', 'rondas', 'objetivo', 'mult', 'multFinal', 'caraACara', 'pantalla', 'volumen', 'donde', 'tema', 'fuente', 'avisoSeg']) f[k].value = c[k];
+  for (const k of ['strikes', 'segundos', 'modo', 'rondas', 'objetivo', 'mult', 'multFinal', 'caraACara', 'rondaFinal', 'finalSegJ1', 'finalSegJ2', 'finalMeta', 'finalPremio', 'pantalla', 'volumen', 'donde', 'tema', 'fuente', 'avisoSeg']) f[k].value = c[k];
   for (const k of ['robo', 'tiempoCuentaStrike', 'banco', 'custom', 'verPregunta', 'silencio']) f[k].checked = c[k];
   actualizarForm();
 }
@@ -113,7 +113,7 @@ function leerForm() {
   const n = +f.nEquipos.value;
   return normalizar({
     equipos: Array.from({ length: n }, (_, i) => ({ nombre: f['eq' + i].value.trim(), color: f['col' + i].value })),
-    caraACara: f.caraACara.value, strikes: f.strikes.value, segundos: f.segundos.value, robo: f.robo.checked, tiempoCuentaStrike: f.tiempoCuentaStrike.checked, modo: f.modo.value, rondas: f.rondas.value,
+    caraACara: f.caraACara.value, rondaFinal: f.rondaFinal.value, finalSegJ1: f.finalSegJ1.value, finalSegJ2: f.finalSegJ2.value, finalMeta: f.finalMeta.value, finalPremio: f.finalPremio.value, strikes: f.strikes.value, segundos: f.segundos.value, robo: f.robo.checked, tiempoCuentaStrike: f.tiempoCuentaStrike.checked, modo: f.modo.value, rondas: f.rondas.value,
     objetivo: f.objetivo.value, mult: f.mult.value, multFinal: f.multFinal.value,
     banco: f.banco.checked, custom: f.custom.checked,
     categorias: [...document.querySelectorAll('#categorias input:checked')].map(i => i.value), verPregunta: f.verPregunta.checked,
@@ -352,9 +352,105 @@ function terminar() {
   const res = $('#resumen');
   res.replaceChildren(...g.familias.map(f => Object.assign(document.createElement('div'), { textContent: `${f.nombre}: ${f.puntos}` })),
     Object.assign(document.createElement('div'), { textContent: `Rondas jugadas: ${g.ronda}` }));
+  $('#btn-rf').hidden = config.rondaFinal === 'no';
   ir('final'); sfx('ganador'); confetti($('#confetti'));
   enviar({ t: 'confetti' });
   emitir(); guardarPartida();
+}
+
+// ---------- Ronda final ----------
+let timerFinal = null, segFinal = 0;
+const detenerFinal = () => { if (timerFinal) { clearInterval(timerFinal); timerFinal = null; sfx('timer', true); } enviar({ t: 'reloj', seg: null }); };
+
+$('#btn-rf').onclick = async () => {
+  const qs = [];
+  for (let i = 0; i < 5; i++) { const q = await cola?.siguiente(); if (q) qs.push(q); }
+  if (qs.length < 5) return mostrarAviso('No hay 5 preguntas disponibles para la ronda final.');
+  const w = G.ganador(g);
+  G.iniciarFinal(g, qs, { familia: w ? g.familias.indexOf(w) : 0, segJ1: config.finalSegJ1, segJ2: config.finalSegJ2, meta: config.finalMeta, premio: config.finalPremio });
+  $('#rf-familia').replaceChildren(...g.familias.map((f, i) => new Option(f.nombre, i)));
+  $('#rf-familia').value = String(g.final.familia);
+  ir('rfinal'); renderFinal();
+};
+$('#rf-familia').onchange = e => { if (g.final?.fase === 'listo') { g.final.familia = +e.target.value; renderFinal(); } };
+
+function turnoFinal() {      // arranca el reloj del jugador que acaba de empezar
+  const f = g.final;
+  segFinal = f.jugador === 0 ? f.segJ1 : f.segJ2;
+  sfx('timer'); enviar({ t: 'reloj', seg: segFinal }); pintarRelojFinal();
+  timerFinal = setInterval(() => {
+    segFinal--; enviar({ t: 'reloj', seg: segFinal }); pintarRelojFinal();
+    if (segFinal <= 0) { detenerFinal(); G.terminarTurnoFinal(g); sfx('incorrecto'); renderFinal(); }
+  }, 1000);
+}
+function pintarRelojFinal() { const r = $('#rf-reloj'); r.hidden = !timerFinal; r.textContent = segFinal; r.classList.toggle('urgente', segFinal <= 5); }
+
+function responderRF(indice) {
+  const r = G.responderFinal(g, indice);
+  if (r === 'repetida') { sfx('incorrecto'); renderFinal('✗ Esa respuesta ya la dijo el jugador 1: pide otra.'); return; }
+  if (!r) return;
+  sfx(indice === null ? 'incorrecto' : 'correcto');
+  if (r === 'fin') detenerFinal();
+  renderFinal();
+}
+$('#rf-nosabe').onclick = () => responderRF(null);
+
+function renderFinal(aviso = '') {
+  const f = g.final;
+  if (!f) { ir('final'); emitir(); return; }
+  const fam = g.familias[f.familia];
+  const jug = f.jugador === 0 ? 1 : 2;
+  const estado = {
+    listo: `${fam.nombre} juega la ronda final. Jugador 1: ${f.segJ1} s · Jugador 2: ${f.segJ2} s · meta ${f.meta} puntos.`,
+    j1: `Jugador 1 de ${fam.nombre}: lee cada pregunta y toca lo que responda.`,
+    entre: 'El jugador 1 terminó. El jugador 2 no debe haber escuchado las respuestas.',
+    j2: `Jugador 2 de ${fam.nombre}: no puede repetir las respuestas del jugador 1.`,
+    cierre: 'El jugador 2 terminó. ¿Listos para revelar el resultado?',
+    resultado: '',
+  }[f.fase];
+  $('#rf-estado').textContent = aviso || estado;
+  $('#rf-fam').hidden = f.fase !== 'listo';
+  const activo = f.fase === 'j1' || f.fase === 'j2';
+  $('#rf-turno').hidden = !activo;
+  if (activo) {
+    const q = f.preguntas[f.idx];
+    $('#rf-pregunta').textContent = `Pregunta ${f.idx + 1} de ${f.preguntas.length}: ${q.titulo}`;
+    const previa = f.jugador === 1 ? f.resp[0][f.idx]?.indice : null;
+    $('#rf-resp').replaceChildren(...q.respuestas.map((r, i) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', onclick: () => responderRF(i) });
+      b.textContent = `${r.texto} · ${r.puntos}` + (i === previa ? ' (ya la dijo el jugador 1)' : '');
+      return b;
+    }));
+  }
+  // tabla del anfitrión: ve todo
+  const t = G.totalesFinal(f);
+  const tabla = document.createElement('table'); tabla.className = 'rf-host';
+  tabla.innerHTML = '<thead><tr><th>#</th><th>Pregunta</th><th>Jugador 1</th><th>Jugador 2</th></tr></thead><tbody></tbody><tfoot></tfoot>';
+  f.preguntas.forEach((q, i) => {
+    const tr = document.createElement('tr'); if (activo && i === f.idx) tr.className = 'actual';
+    const cel = r => (r ? `${r.texto} · ${r.puntos}` : '');
+    [String(i + 1), q.titulo, cel(f.resp[0][i]), cel(f.resp[1][i])].forEach(txt => tr.append(Object.assign(document.createElement('td'), { textContent: txt })));
+    tabla.tBodies[0].append(tr);
+  });
+  tabla.tFoot.innerHTML = `<tr><td></td><td>Total (meta ${f.meta})</td><td>${t.jugador[0]}</td><td>${t.jugador[1]} · suma ${t.total}</td></tr>`;
+  $('#rf-tabla').replaceChildren(tabla);
+  const btn = (txt, clase, fn) => Object.assign(document.createElement('button'), { type: 'button', className: 'btn ' + clase, textContent: txt, onclick: fn });
+  const acc = [];
+  if (f.fase === 'listo') acc.push(btn(`Empezar jugador 1 (${f.segJ1} s)`, 'grande', () => { sfx('inicio'); G.empezarTurnoFinal(g); renderFinal(); turnoFinal(); }), btn('Cancelar ronda final', '', () => { G.saltarFinal(g); renderFinal(); }));
+  if (activo) acc.push(btn('Terminar turno ahora', 'rojo', () => { detenerFinal(); G.terminarTurnoFinal(g); renderFinal(); }));
+  if (f.fase === 'entre') acc.push(btn(`Empezar jugador 2 (${f.segJ2} s)`, 'grande', () => { sfx('inicio'); G.empezarTurnoFinal(g); renderFinal(); turnoFinal(); }));
+  if (f.fase === 'cierre') acc.push(btn('Revelar resultado', 'grande', () => {
+    G.revelarFinal(g); const ok = G.totalesFinal(g.final).gano;
+    sfx(ok ? 'ganador' : 'incorrecto'); if (ok) { confetti($('#confetti')); enviar({ t: 'confetti' }); }
+    renderFinal();
+  }));
+  if (f.fase === 'resultado') {
+    $('#rf-estado').textContent = t.gano ? `🏆 ¡${f.premio ? 'Premio mayor: ' + f.premio : 'Premio mayor'}! ${t.total} puntos (meta ${f.meta}).` : `Se quedaron en ${t.total} puntos: faltaron ${f.meta - t.total} para la meta.`;
+    acc.push(btn('Volver a la pantalla final', 'grande', () => { G.saltarFinal(g); renderFinal(); }));
+  }
+  $('#rf-acc').replaceChildren(...acc);
+  if (!activo) pintarRelojFinal();
+  emitir();
 }
 
 init();

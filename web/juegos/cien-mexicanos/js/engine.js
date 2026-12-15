@@ -6,7 +6,7 @@ export const COLORES = ['#e63946', '#2a9d8f', '#f4a261', '#8d6bd1'];
 export function nuevaPartida({ familias, mult = 1, multFinal = 1, maxStrikes = MAX_STRIKES, robo = true, rondas = 0, objetivo = 0, cara = 'no' }) {
   return {
     familias: familias.map((f, i) => ({ nombre: f.nombre ?? f, color: f.color ?? COLORES[i % COLORES.length], puntos: 0 })),
-    mult, multBase: mult, multFinal, maxStrikes, robo, rondasMax: rondas, objetivo, caraModo: cara, cara: null,
+    mult, multBase: mult, multFinal, maxStrikes, robo, rondasMax: rondas, objetivo, caraModo: cara, cara: null, final: null,
     ronda: 0, pregunta: null, reveladas: [], banco: 0, strikes: 0, cerrada: true, enRobo: false, turno: 0,
   };
 }
@@ -131,3 +131,72 @@ export function repetirCara(g) {
 
 // Sin cara a cara: el anfitrión elige el turno a mano, como antes.
 export function saltarCara(g) { if (!g.cara) return false; g.cara = null; return true; }
+
+// ---------------------------------------------------------------------------------------------
+// Ronda final (dinero rápido). La familia ganadora manda 2 jugadores a las mismas preguntas:
+// el jugador 1 con `segJ1` segundos, el jugador 2 con `segJ2` y sin poder repetir las respuestas del 1.
+// Fases: listo → j1 → entre → j2 → cierre → resultado. El anfitrión captura cada respuesta tocándola.
+// ---------------------------------------------------------------------------------------------
+export function iniciarFinal(g, preguntas, { familia = 0, segJ1 = 20, segJ2 = 25, meta = 200, premio = '' } = {}) {
+  g.final = {
+    fase: 'listo', familia, preguntas, segJ1, segJ2, meta, premio,
+    jugador: 0, idx: 0,
+    resp: [preguntas.map(() => null), preguntas.map(() => null)],     // por jugador y pregunta: { indice, texto, puntos }
+  };
+  return g;
+}
+
+export function empezarTurnoFinal(g) {
+  const f = g.final;
+  if (!f || (f.fase !== 'listo' && f.fase !== 'entre')) return false;
+  f.jugador = f.fase === 'listo' ? 0 : 1;
+  f.idx = 0;
+  f.fase = f.jugador === 0 ? 'j1' : 'j2';
+  return true;
+}
+
+const turnoActivo = f => f && (f.fase === 'j1' || f.fase === 'j2');
+function cerrarTurno(f) { f.fase = f.jugador === 0 ? 'entre' : 'cierre'; }
+
+// `indice` = posición de la respuesta tocada en la pregunta actual; null = "no sabe"/pasar (0 puntos).
+// Devuelve 'ok' (pasa a la siguiente), 'fin' (era la última: termina el turno), 'repetida' (el jugador 2
+// repitió una respuesta del 1: no cuenta y debe dar otra) o false (acción no válida).
+export function responderFinal(g, indice) {
+  const f = g.final;
+  if (!turnoActivo(f)) return false;
+  const q = f.preguntas[f.idx];
+  let r = { indice: null, texto: '—', puntos: 0 };
+  if (indice !== null) {
+    if (!Number.isInteger(indice) || indice < 0 || indice >= q.respuestas.length) return false;
+    if (f.jugador === 1 && f.resp[0][f.idx]?.indice === indice) return 'repetida';
+    r = { indice, texto: q.respuestas[indice].texto, puntos: q.respuestas[indice].puntos };
+  }
+  f.resp[f.jugador][f.idx] = r;
+  f.idx++;
+  if (f.idx >= f.preguntas.length) { cerrarTurno(f); return 'fin'; }
+  return 'ok';
+}
+
+// Se acabó el tiempo: lo que falte cuenta 0.
+export function terminarTurnoFinal(g) {
+  const f = g.final;
+  if (!turnoActivo(f)) return false;
+  for (let i = f.idx; i < f.preguntas.length; i++) f.resp[f.jugador][i] ??= { indice: null, texto: '—', puntos: 0 };
+  cerrarTurno(f);
+  return true;
+}
+
+export function revelarFinal(g) {
+  const f = g.final;
+  if (!f || f.fase !== 'cierre') return false;
+  f.fase = 'resultado';
+  return true;
+}
+
+export function totalesFinal(f) {
+  const suma = fila => fila.reduce((a, r) => a + (r?.puntos ?? 0), 0);
+  const t = [suma(f.resp[0]), suma(f.resp[1])];
+  return { jugador: t, total: t[0] + t[1], gano: t[0] + t[1] >= f.meta };
+}
+
+export function saltarFinal(g) { if (!g.final) return false; g.final = null; return true; }

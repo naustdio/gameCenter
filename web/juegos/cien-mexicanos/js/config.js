@@ -7,7 +7,7 @@ export const TEMAS = { azul: 'Azul clásico', rojo: 'Rojo', verde: 'Verde', noch
 export const DEFAULTS = {
   equipos: [{ nombre: 'Familia 1' }, { nombre: 'Familia 2' }],
   // reglas
-  strikes: 3, segundos: 20, robo: true, caraACara: 'cada', tiempoCuentaStrike: true, modo: 'rondas', rondas: 0, objetivo: 300, mult: 1, multFinal: 1,
+  strikes: 3, segundos: 20, robo: true, caraACara: 'cada', rondaFinal: 'si', finalSegJ1: 20, finalSegJ2: 25, finalMeta: 200, finalPremio: '', tiempoCuentaStrike: true, modo: 'rondas', rondas: 0, objetivo: 300, mult: 1, multFinal: 1,
   // preguntas
   banco: true, custom: false, categorias: [], verPregunta: true,
   // sonido y apariencia
@@ -25,6 +25,9 @@ export function normalizar(c = {}) {
   const modo = c.modo === 'puntos' ? 'puntos' : 'rondas';
   return {
     equipos,
+    rondaFinal: c.rondaFinal === 'no' ? 'no' : 'si',
+    finalSegJ1: num(c.finalSegJ1, 5, 60, d.finalSegJ1), finalSegJ2: num(c.finalSegJ2, 5, 90, d.finalSegJ2),
+    finalMeta: num(c.finalMeta, 50, 1000, d.finalMeta), finalPremio: String(c.finalPremio ?? '').trim().slice(0, 60),
     caraACara: ['cada', 'primera', 'no'].includes(c.caraACara) ? c.caraACara : 'cada',
     strikes: num(c.strikes, 1, 5, d.strikes), segundos: num(c.segundos, 5, 120, d.segundos), robo: c.robo !== false, tiempoCuentaStrike: c.tiempoCuentaStrike ?? d.tiempoCuentaStrike,
     modo, rondas: num(c.rondas, 0, 50, d.rondas), objetivo: num(c.objetivo, 50, 5000, d.objetivo),

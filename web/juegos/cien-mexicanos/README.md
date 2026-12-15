@@ -42,3 +42,12 @@ La pantalla pública muestra el banner ¡CARA A CARA!, quién zumbó y quién ga
 - Solo con la pantalla pública "en otro dispositivo" (sala en línea). El teclado (A/L) y los botones del anfitrión siguen funcionando siempre.
 - Límite conocido: el orden se decide por la llegada al anfitrión (diferencias de unos milisegundos de red); el código de sala es el único control de acceso.
 - Pruebas: `test/engine.test.mjs` (reglas), `test/canal.test.mjs` (presencia con roles), `test/e2e/cara-a-cara.mjs` y `test/e2e/zumbadores.mjs` (navegador real).
+
+## Ronda final (dinero rápido)
+Al terminar la partida, la pantalla final ofrece el botón **Ronda final** (se puede desactivar en la configuración, sección "Ronda final", donde también se ajustan los segundos de cada jugador, la meta de puntos y un texto de premio).
+1. La **familia ganadora** juega (se puede cambiar si hay empate). Se toman 5 preguntas del banco.
+2. **Jugador 1** tiene 20 s (configurable): el anfitrión lee cada pregunta y toca la respuesta que dé (o "No sabe / pasar"); al tocar pasa solo a la siguiente.
+3. **Jugador 2** (que no debe haber escuchado al primero) tiene 25 s con las mismas preguntas y **no puede repetir** las respuestas del jugador 1: si lo intenta suena el error y el panel marca la respuesta repetida.
+4. El anfitrión pulsa **Revelar resultado**: la TV muestra las dos columnas y la suma. Si llega a la meta (200 por defecto) es **premio mayor** con confeti; si no, se dice cuántos puntos faltaron.
+- En la TV, mientras juega el jugador 2 **no se ven** las respuestas del jugador 1; el anfitrión sí ve todo.
+- Pruebas: `test/engine.test.mjs` (reglas) y `test/e2e/ronda-final.mjs` (navegador real).

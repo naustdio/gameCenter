@@ -75,16 +75,55 @@ function pintarCara(c, familias) {
 }
 
 function relojPintar(seg) {
-  const r = $('#reloj');
-  r.hidden = seg == null;
-  r.textContent = seg ?? '';
-  r.classList.toggle('urgente', seg != null && seg <= 5);
+  for (const r of [$('#reloj'), $('#rfp-reloj')]) {
+    r.hidden = seg == null;
+    r.textContent = seg ?? '';
+    r.classList.toggle('urgente', seg != null && seg <= 5);
+  }
+}
+
+// Ronda final en la TV: columna del jugador que juega; las dos se revelan al final.
+function pintarRondaFinal(f) {
+  $('#rfp-familia').textContent = f.familia;
+  $('#rfp-jugador').textContent = f.fase === 'listo' ? 'preparándose' : (f.fase === 'resultado' || f.fase === 'cierre') ? 'resultado' : `jugador ${f.jugador + 1}`;
+  $('#rfp-meta').textContent = f.meta;
+  const activa = f.fase === 'j1' ? 0 : f.fase === 'j2' ? 1 : null;
+  const tabla = $('#rfp-tabla');
+  if (tabla.children.length !== f.titulos.length) {
+    tabla.replaceChildren(...f.titulos.map(() => {
+      const fila = document.createElement('div'); fila.className = 'rf-fila';
+      fila.innerHTML = '<div class="rf-q"></div><div class="rf-c"></div><div class="rf-c"></div>';
+      return fila;
+    }));
+  }
+  const cab = f.fase === 'resultado' ? ['Jugador 1', 'Jugador 2'] : [activa === 0 ? 'Jugador 1' : '', activa === 1 ? 'Jugador 2' : ''];
+  tabla.dataset.cab = cab.join('|');
+  f.titulos.forEach((t, i) => {
+    const fila = tabla.children[i];
+    fila.classList.toggle('actual', activa !== null && i === f.idx);
+    fila.children[0].textContent = `${i + 1}. ${t}`;
+    [0, 1].forEach(p => {
+      const c = fila.children[p + 1], r = f.columnas[p][i];
+      c.textContent = r ? `${r.texto} · ${r.puntos}` : '';
+      c.classList.toggle('visible', !!r);
+      c.classList.toggle('oculta-col', f.fase !== 'resultado' && activa !== p);
+    });
+  });
+  $('#rfp-totales').textContent = f.fase === 'resultado'
+    ? `Jugador 1: ${f.jugadores[0]} · Jugador 2: ${f.jugadores[1]} · TOTAL ${f.total}`
+    : f.parcial !== null ? `Puntos del jugador ${f.jugador + 1}: ${f.parcial}` : '';
+  $('#rfp-msg').textContent = ({
+    listo: '¡Preparados! Ronda final.', entre: 'El jugador 2 sale al escenario…', cierre: '¡Vamos a ver cuánto sumaron!',
+    resultado: f.gano ? `🏆 ¡PREMIO MAYOR!${f.premio ? ' ' + f.premio : ''}` : `Se quedaron en ${f.total}: faltaron ${f.meta - f.total}`,
+  })[f.fase] ?? '';
+  $('#rfp-msg').classList.toggle('gano', f.fase === 'resultado' && !!f.gano);
 }
 
 function pintar(g, nuevaUi, fin) {
   ui = nuevaUi;
   aplicarApariencia(ui, true);
   configurarAudio({ volumen: ui.volumen, silencio: ui.silencio });
+  if (g.final) { pintarRondaFinal(g.final); return ir('rondafinal'); }
   if (fin) {
     clearTimeout(avisoT); $('#aviso').hidden = true;
     const top = Math.max(...g.familias.map(f => f.puntos));
