@@ -10,7 +10,7 @@ Objetivo: que 100 Mexicanos Dijeron lleve un flujo y ritmo guiado (barra de paso
 ## Tareas
 - [x] E1 Iconos (Phosphor regular 2.1.1, sprite web/shared/iconos.svg; e2e 28+21+25+17+22+20, auditoría 0 hallazgos): librería de iconos de trazo uniforme, copiada al proyecto (sin internet), reemplaza ✗ ✓ ⏱ 📺 📱 🏆 🔔 etc. en todas las pantallas.
 - [x] E2 (61 unitarias; e2e 28+21+25+17+22+49+20; auditoría 106 estados, 0 hallazgos) Registro con nombres + barra de pasos + cara a cara guiado con relojes de 5 s.
-- [ ] E3 Juego guiado: turnos por integrante, strikes por tiempo/error, robo, puntos y siguiente ronda (auto/manual).
+- [ ] E3 (en curso) Juego guiado: turnos por integrante, strikes por tiempo/error, robo, puntos y siguiente ronda (auto/manual).
 - [ ] E4 Ronda final con jugadores elegidos del registro.
 Ruta: E1 delegada a un escritor (muchos archivos). Pruebas: auditoria-diseno.mjs 0 hallazgos + suites e2e en verde.
 
@@ -37,3 +37,28 @@ Compatibilidad: si una familia no tiene integrantes, todo funciona como hoy (car
 ### Pruebas
 - Unitarias (engine): par, siguientePar, agotado, tiempoAgotadoCara, pasoActual, queSigue, normalización de config.
 - e2e nuevo `web/juegos/cien-mexicanos/test/e2e/registro-flujo.mjs`: host + TV + 2 celulares (contextos aislados, Realtime): registro desde celular y desde host, capitanes en la TV, cara a cara con reloj de 5 s (esperar el tiempo agotado), segundo capitán, nulo → siguientes integrantes, agotado, barra de pasos en 390 px y en TV 1280×720.
+
+
+## E3 — Especificación (juego guiado: turnos por integrante, strikes automáticos, robo, puntos y siguiente ronda)
+Idea: tras el cara a cara el juego "se lleva solo": cada integrante de la familia que juega responde en orden con su reloj; el anfitrión solo juzga (toca la respuesta del tablero o la ✗). Todo lo que hoy se hace a mano (reloj, strike por tiempo, pasar al robo, repartir puntos, empezar la siguiente ronda) pasa solo, con "modo libre" para controlarlo a mano.
+
+### Reglas del flujo
+1. **Turno por integrante** (si la familia tiene integrantes): el primero en responder es quien jugó el cara a cara (el capitán, o quien haya ganado el control); luego los demás en el orden de `ordenMiembros`, dando vuelta. Cada turno de respuesta arranca solo con el reloj `segundos` (ya existe en config). Sin integrantes: mismo reloj, a nivel familia.
+2. **Respuesta correcta**: se revela, el reloj se reinicia y pasa el siguiente integrante. **Incorrecta (✗ del anfitrión) o tiempo agotado**: strike (si la config `tiempoCuentaStrike` es verdadera el tiempo agotado cuenta; si no, solo avisa "¡TIEMPO!" y pasa al siguiente) y pasa el siguiente integrante.
+3. **Tercer strike** (o `maxStrikes`): arranca el **robo** automáticamente (si `robo` está activo): la otra familia elige a UN integrante (el siguiente en su orden de turno, o su capitán la primera vez) con su reloj; correcta = se queda el banco; incorrecta o tiempo = el banco se queda con la familia original. Sin robo configurado: la ronda cierra y los puntos van a la familia que jugaba.
+4. **Cierre de ronda automático**: si se revelan todas las respuestas o termina el robo, los puntos (banco × multiplicador) se asignan solos a la familia que corresponde y se muestra un resumen ("Los Reyes suman 120 puntos").
+5. **Entre rondas** (config `entreRondas`): `'auto'` = tras `entreSeg` segundos con cuenta regresiva visible empieza sola la siguiente ronda (empezando por su cara a cara), con botones "Pausar/Continuar" y "Siguiente ya"; `'manual'` = el resumen espera el botón "Siguiente ronda" del anfitrión.
+6. **Modo libre** (config `modoGuiado`, por defecto `true`): si es `false` todo vuelve a ser manual como hoy (relojes, strikes, repartir y siguiente por botón). Los botones manuales siguen disponibles también en modo guiado como correcciones (deshacer: "Quitar último strike" ya existe o se agrega si hace falta).
+7. Fin de partida y ronda final: sin cambios; al terminar la última ronda se pasa a la pantalla final como hoy.
+
+### Motor (funciones puras, RED primero)
+`jugadorActual(g)` -> {equipo, familia, jugador|null, posicion}; `avanzarJugador(g)`; el turno del jugador se guarda en `g.turnoJ = {equipo, pos}` y se reinicia al terminar el cara a cara (`decidirCara` fija la familia que juega y el jugador inicial) y al abrir el robo (`g.robo = {equipo, pos}`); `tiempoAgotado(g)` (strike por tiempo en turno normal o fallo del robo); `cerrarRondaAuto(g)` -> {equipo, puntos} o null; `resumenRonda(g)`; extender `pasoActual`/`queSigue` con jugador, segundos y resumen. Compatibilidad: sin integrantes todo funciona a nivel familia.
+
+### UI
+- Host: el reloj de turno corre solo (misma infraestructura de reloj del cara a cara; broadcast a la TV con `reloj`), muestra "Turno de Ana (Los Reyes)" y el siguiente; botones de juicio grandes; botón principal contextual; resumen de ronda con cuenta regresiva y Pausar/Continuar/Siguiente ya; config: `modoGuiado`, `entreRondas`, `entreSeg` (ya existen los dos últimos) con textos claros.
+- TV: jugador en turno resaltado junto al marcador (reusar el estilo de tarjetas del podio), reloj en la píldora, banner de resumen de ronda y cuenta regresiva; strike y robo con los avisos existentes; barra de pasos y "qué sigue" actualizados.
+- Celulares: sin cambios obligatorios (opcional: "Es tu turno" al jugador en turno si se registró desde ese celular).
+- Diseño: sin encimados (auditoría 0), espacios generosos, TV 720p sin scroll; iconos del set existente.
+
+### Pruebas
+- Unitarias de todo lo del motor. e2e nuevo `web/juegos/cien-mexicanos/test/e2e/juego-guiado.mjs`: ronda completa guiada (turnos por integrante, tiempo agotado = strike, 3 strikes -> robo -> cierre -> resumen -> siguiente ronda automática y manual), modo libre sin automatismos, tiempos cortos configurados para que sea rápido. Los e2e existentes deben pasar (poner `modoGuiado:false` o `entreRondas:'manual'` en ellos solo si es necesario y explicarlo).
