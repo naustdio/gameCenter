@@ -13,6 +13,7 @@ const CLAVE_PARTIDA = 'mx_partida';
 let banco = [], cola = null, g = null, config = cargarConfig(), timer = null, segundos = 0, publicoAbierto = false, fin = false;
 
 // --- Sala y canal con la pantalla pública (en esta computadora o en otro dispositivo) ---
+let celulares = [false, false];
 let canal = null, canalModo = null, sala = '', dbRealtime = null, estadoCanal = 'conectado', salaVisible = true;
 const enLinea = () => config.pantalla === 'linea';
 const enviar = m => canal?.enviar(m);
@@ -26,11 +27,16 @@ async function abrirCanal() {
   const modo = enLinea() ? 'linea' : 'local';
   if (canal && canalModo === modo) return;      // ya está abierto (p. ej. la ventana pública se abrió desde la configuración)
   canal?.cerrar(); canalModo = modo;
-  publicoAbierto = false; estadoCanal = 'conectado'; salaVisible = true;
+  publicoAbierto = false; celulares = [false, false]; estadoCanal = 'conectado'; salaVisible = true;
   sala = salaGuardada(enLinea());
   if (enLinea()) { dbRealtime ??= await crearDb(); canal = crearCanalRealtime(dbRealtime, sala); }
   else canal = crearCanalLocal(sala);
-  canal.alPresencia(hay => { publicoAbierto = hay; marcarPublica(); if (hay) emitir(); });
+  canal.alPresencia((hay, roles) => {
+    publicoAbierto = hay; celulares = [0, 1].map(i => roles.includes('zumbador-' + i));
+    marcarPublica(); if (g?.cara) panelCara();
+    if (hay || celulares.some(Boolean)) emitir();      // quien entra necesita el estado actual
+  });
+  canal.alRecibir(m => { if (m?.t === 'zumbido' && g?.cara) zumbo(m.equipo); });   // zumbadores de celular (el motor ignora todo menos el primero)
   canal.alEstado(e => { estadoCanal = e; marcarPublica(); });
   marcarPublica();
 }
@@ -55,11 +61,14 @@ function marcarPublica() {
     $('#sala-aviso').textContent = local ? 'Estás abriendo el juego como "localhost": en la TV ese nombre no funciona. Cambia "localhost" por la dirección IP de esta computadora (Ajustes del Sistema → Red → Detalles), por ejemplo 192.168.1.20:8000.' : '';
   }
 }
-$('#sala-copiar').onclick = async () => {
-  const url = urlPublica();
-  try { await navigator.clipboard.writeText(url); $('#sala-copiar').textContent = '¡Copiado!'; }
-  catch { prompt('Copia este enlace (Cmd + C) y ábrelo en la TV:', url); }   // el portapapeles solo existe en páginas seguras (https o localhost)
-};
+// El portapapeles solo existe en páginas seguras (https o localhost); en http://IP se muestra el enlace para copiarlo a mano.
+async function copiar(url, boton, aQuien) {
+  try { await navigator.clipboard.writeText(url); const t = boton.textContent; boton.textContent = '¡Copiado!'; setTimeout(() => { boton.textContent = t; }, 1500); }
+  catch { prompt(`Copia este enlace (Cmd + C) y ábrelo en ${aQuien}:`, url); }
+}
+$('#sala-copiar').onclick = () => copiar(urlPublica(), $('#sala-copiar'), 'la TV');
+const urlZumbador = i => new URL(`zumbador.html?sala=${sala}&equipo=${i + 1}`, location.href).href;
+document.querySelectorAll('#cel-enlaces [data-eq]').forEach(b => { b.onclick = () => copiar(urlZumbador(+b.dataset.eq), b, 'el celular de la familia'); });
 
 function ui() { return { tema: config.tema, fuente: config.fuente, volumen: config.volumen, silencio: config.silencio, donde: config.donde, verPregunta: config.verPregunta }; }
 function emitir() {
@@ -275,6 +284,12 @@ function panelCara() {
     acciones = [btn('Repetir zumbadores', 'verde', repetirCara), btn('Saltar cara a cara', '', saltarCara)];
   }
   $('#cara-estado').textContent = texto;
+  // Celulares como zumbadores (solo con la pantalla pública en otro dispositivo)
+  const lineas = enLinea() ? `📱 Celulares: ${nombreEq(0)} ${celulares[0] ? '✓' : '✗'} · ${nombreEq(1)} ${celulares[1] ? '✓' : '✗'}`
+    : '📱 Para zumbar con celulares elige "Pantalla pública en otro dispositivo" en la configuración.';
+  $('#cara-celulares').textContent = lineas;
+  $('#cel-enlaces').hidden = !enLinea();
+  document.querySelectorAll('#cel-enlaces [data-eq]').forEach(b => { b.textContent = `Copiar enlace ${nombreEq(+b.dataset.eq)}`; });
   $('#cara-acc').replaceChildren(...acciones);
 }
 document.addEventListener('keydown', e => {

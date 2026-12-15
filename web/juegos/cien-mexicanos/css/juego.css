@@ -85,3 +85,16 @@ body.vista-publica { overflow:hidden; }
 .cara-msg { font-size:clamp(.95rem,3vh,1.5rem); min-height:1.2em; }
 .vista-publica #juego .cara-pub { flex:none; margin:0 auto; }
 #cara p { margin:0; }
+
+/* Zumbador de celular */
+body.vista-zumbador { overflow:hidden; touch-action:manipulation; -webkit-user-select:none; user-select:none; }
+.vista-zumbador .pantalla.activa { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; min-height:100dvh; text-align:center; padding:16px; }
+.vista-zumbador #znombre { color:var(--c, var(--dorado)); font-size:clamp(1.6rem,8vw,2.6rem); margin:0; }
+.zumbador-btn { width:min(78vw,56dvh); aspect-ratio:1; border-radius:50%; border:10px solid #fff; background:var(--c,#d62839); color:#fff; font:inherit; font-weight:900;
+  font-size:clamp(2rem,11vw,3.6rem); box-shadow:0 12px 0 #0007, 0 0 40px var(--c,#d62839); cursor:pointer; transition:transform .05s, box-shadow .05s; }
+.zumbador-btn:active:not(:disabled) { transform:translateY(8px); box-shadow:0 4px 0 #0007, 0 0 40px var(--c,#d62839); }
+.zumbador-btn:disabled { opacity:.45; filter:grayscale(.4); cursor:default; }
+.zmsg { font-size:clamp(1.1rem,5vw,1.6rem); margin:0; min-height:2.4em; }
+#cara-celulares { margin:0; }
+.zumbador-btn.gano:disabled { opacity:1; filter:none; background:var(--dorado); color:#111; border-color:#fff; animation:pop .3s; }
+.zmsg { margin-top:14px; }

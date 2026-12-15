@@ -36,4 +36,9 @@ Al empezar cada ronda (configurable: cada ronda / solo la primera / desactivado;
 2. **Responde quien zumbó.** El anfitrión toca esa respuesta en el tablero, o "No está en el tablero". Si es la #1, gana el control al instante; si no, responde la otra familia.
 3. **Gana la respuesta más popular** y esa familia decide **Jugar** o **Pasar** (eso fija quién juega la ronda). Si nadie acierta: "Repetir zumbadores" o "Saltar cara a cara".
 La pantalla pública muestra el banner ¡CARA A CARA!, quién zumbó y quién gana el control. Durante el cara a cara el strike, el reloj y "Dar a…" están bloqueados.
-- Pruebas: `test/engine.test.mjs` (reglas) y `test/e2e/cara-a-cara.mjs` (navegador real).
+### Zumbadores en celulares (sala en línea)
+- Cada jugador abre `zumbador.html?sala=CÓDIGO&equipo=1` (o `equipo=2`), o abre `zumbador.html`, escribe el código y elige su familia. El panel "¡Cara a cara!" del anfitrión tiene botones para copiar el enlace de cada familia y muestra qué celulares están conectados (✓/✗).
+- El botón gigante del color de su familia se habilita cuando los zumbadores están abiertos; el primer zumbido que **llegue al anfitrión** gana y bloquea al otro. El celular ganador se ve dorado; el otro muestra qué familia fue más rápida.
+- Solo con la pantalla pública "en otro dispositivo" (sala en línea). El teclado (A/L) y los botones del anfitrión siguen funcionando siempre.
+- Límite conocido: el orden se decide por la llegada al anfitrión (diferencias de unos milisegundos de red); el código de sala es el único control de acceso.
+- Pruebas: `test/engine.test.mjs` (reglas), `test/canal.test.mjs` (presencia con roles), `test/e2e/cara-a-cara.mjs` y `test/e2e/zumbadores.mjs` (navegador real).

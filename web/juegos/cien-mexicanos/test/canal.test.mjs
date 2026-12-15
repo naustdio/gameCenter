@@ -47,3 +47,27 @@ test('canal Realtime: el anfitrión también se registra (si no, Realtime no le 
   const f = canalFalso(); crearCanalRealtime(f.db, 'ABC234');
   await f.h.sub('SUBSCRIBED'); assert.deepEqual(f.tracked, { rol: 'anfitrion' });
 });
+
+test('canal Realtime: la presencia entrega los roles (zumbadores de celular)', async () => {
+  const f = canalFalso(); const c = crearCanalRealtime(f.db, 'ABC234');
+  let ultimo = null; c.alPresencia((hay, roles) => { ultimo = { hay, roles }; });
+  await f.h.sub('SUBSCRIBED');
+  f.setPres({ a: [{ rol: 'anfitrion' }], b: [{ rol: 'zumbador-0' }], d: [{ rol: 'zumbador-1' }] });
+  assert.equal(ultimo.hay, false); assert.deepEqual(ultimo.roles.sort(), ['anfitrion', 'zumbador-0', 'zumbador-1']);
+  f.setPres({ a: [{ rol: 'anfitrion' }], b: [{ rol: 'zumbador-0' }], p: [{ rol: 'publica' }] });
+  assert.equal(ultimo.hay, true);
+  const z = canalFalso(); const cz = crearCanalRealtime(z.db, 'ABC234'); cz.anunciar('zumbador-1');
+  await z.h.sub('SUBSCRIBED'); assert.deepEqual(z.tracked, { rol: 'zumbador-1' });
+});
+
+test('canal local: roles y un anfitrión nuevo descubre a los ya conectados', async () => {
+  const { crearCanalLocal } = await import('../js/channel.js');
+  const tv = crearCanalLocal('TEST'), cel = crearCanalLocal('TEST'), host = crearCanalLocal('TEST');
+  try {
+    tv.anunciar('publica'); cel.anunciar('zumbador-0');
+    const vistas = []; host.alPresencia((hay, roles) => vistas.push({ hay, roles: roles.sort() }));
+    await new Promise(r => setTimeout(r, 150));
+    const fin = vistas.at(-1);
+    assert.equal(fin.hay, true); assert.deepEqual(fin.roles, ['publica', 'zumbador-0']);
+  } finally { [tv, cel, host].forEach(c => c.cerrar()); }
+});

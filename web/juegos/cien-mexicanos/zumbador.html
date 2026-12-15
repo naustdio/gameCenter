@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Zumbador — 100 Mexicanos Dijeron</title>
+  <link rel="stylesheet" href="../../shared/gc.css">
+  <link rel="stylesheet" href="css/juego.css">
+</head>
+<body class="vista-zumbador">
+
+<main id="codigo" class="pantalla">
+  <img class="logo" src="img/logo-100.png" alt="">
+  <form id="form-codigo" class="panel ancho">
+    <label>Código de sala (lo muestra el anfitrión)
+      <input name="sala" maxlength="6" autocomplete="off" autocapitalize="characters" required style="text-transform:uppercase;font-size:2rem;text-align:center;letter-spacing:.3em">
+    </label>
+    <p id="codigo-msg" class="aviso" hidden></p>
+    <div class="botones"><button class="btn grande">Entrar</button></div>
+  </form>
+</main>
+
+<main id="familia" class="pantalla">
+  <h2>¿Qué familia eres?</h2>
+  <div class="botones">
+    <button class="btn grande" data-eq="1" style="background:#e63946;color:#fff">Familia 1</button>
+    <button class="btn grande" data-eq="2" style="background:#2a9d8f;color:#fff">Familia 2</button>
+  </div>
+</main>
+
+<main id="zumbador" class="pantalla">
+  <h2 id="znombre">Zumbador</h2>
+  <button id="gran" class="zumbador-btn" disabled>…</button>
+  <p id="zmsg" class="zmsg">Esperando al anfitrión…</p>
+  <p id="zconexion" class="aviso"></p>
+</main>
+
+<script type="module" src="js/zumbador.js"></script>
+</body>
+</html>

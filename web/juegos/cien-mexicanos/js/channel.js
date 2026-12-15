@@ -1,8 +1,8 @@
 // Canal entre la vista del anfitrión y la pública. Misma interfaz para cualquier transporte:
 //   enviar(msg)            manda un mensaje a la otra vista
 //   alRecibir(fn)          recibe los mensajes de la otra vista
-//   anunciarPublica()      la pantalla pública avisa que está conectada
-//   alPresencia(fn)        el anfitrión se entera de si hay pantalla pública conectada: fn(boolean)
+//   anunciar(rol)          avisa quién es: 'publica' (la TV), 'zumbador-0' / 'zumbador-1' (celulares de cada familia)
+//   alPresencia(fn)        el anfitrión se entera de quién está conectado: fn(hayPantallaPublica, [roles])
 //   alEstado(fn)           fn('conectado' | 'error'): estado de la conexión (solo importa en línea)
 //   cerrar()
 // Transportes: ventanas del mismo navegador (BroadcastChannel) y en línea (Supabase Realtime, para otro dispositivo).
@@ -23,21 +23,23 @@ export const esSalaEnLinea = sala => sala.length === LARGO_LINEA;
 
 export function crearCanalLocal(sala) {
   const bc = new BroadcastChannel('mx-' + sala);
-  let recibir = null, presencia = null;
+  let recibir = null, presencia = null, miRol = null;
+  const roles = new Map();                 // rol → cuántas vistas con ese rol están abiertas
+  const avisar = () => presencia?.(roles.has('publica'), [...roles.keys()]);
+  const decir = on => bc.postMessage({ t: '_pres', rol: miRol, on });
   bc.onmessage = e => {
     const m = e.data;
-    if (m?.t === '_pres') presencia?.(!!m.on);
+    if (m?.t === '_pres') { roles.set(m.rol, (roles.get(m.rol) ?? 0) + (m.on ? 1 : -1)); if (roles.get(m.rol) <= 0) roles.delete(m.rol); avisar(); }
+    else if (m?.t === '_quien') { if (miRol) decir(true); }          // un anfitrión nuevo pregunta quién está conectado
     else recibir?.(m);
   };
   return {
     enviar: msg => bc.postMessage(msg),
     alRecibir: fn => { recibir = fn; },
-    alPresencia: fn => { presencia = fn; },
+    alPresencia: fn => { presencia = fn; roles.clear(); bc.postMessage({ t: '_quien' }); },
     alEstado: fn => fn('conectado'),
-    anunciarPublica: () => {
-      bc.postMessage({ t: '_pres', on: true });
-      addEventListener('beforeunload', () => bc.postMessage({ t: '_pres', on: false }));
-    },
+    anunciar: rol => { miRol = rol; decir(true); globalThis.addEventListener?.('beforeunload', () => decir(false)); },
+    anunciarPublica() { this.anunciar('publica'); },
     cerrar: () => bc.close(),
   };
 }
@@ -50,9 +52,10 @@ export function crearCanalRealtime(db, sala) {
   const id = idAleatorio();
   const ch = db.channel('mx-sala-' + sala, { config: { broadcast: { self: false }, presence: { key: id } } });
   let recibir = null, presencia = null, estado = null, listo = false, rol = null;
-  const hayPublica = () => Object.values(ch.presenceState()).flat().some(p => p.rol === 'publica');
+  const roles = () => Object.values(ch.presenceState()).flat().map(p => p.rol);
+  const avisar = () => { const r = roles(); presencia?.(r.includes('publica'), r); };
   ch.on('broadcast', { event: 'm' }, ({ payload }) => recibir?.(payload));
-  ch.on('presence', { event: 'sync' }, () => presencia?.(hayPublica()));
+  ch.on('presence', { event: 'sync' }, avisar);
   ch.subscribe(async status => {
     // Todos se registran (el anfitrión también): sin eso Realtime no le entrega el estado inicial de la presencia y nunca se entera de quién entra.
     if (status === 'SUBSCRIBED') { listo = true; estado?.('conectado'); await ch.track({ rol: rol ?? 'anfitrion' }); }
@@ -61,9 +64,10 @@ export function crearCanalRealtime(db, sala) {
   return {
     enviar: msg => { if (listo) ch.send({ type: 'broadcast', event: 'm', payload: msg }); },
     alRecibir: fn => { recibir = fn; },
-    alPresencia: fn => { presencia = fn; if (listo) fn(hayPublica()); },
+    alPresencia: fn => { presencia = fn; if (listo) avisar(); },
     alEstado: fn => { estado = fn; if (listo) fn('conectado'); },
-    anunciarPublica: () => { rol = 'publica'; if (listo) ch.track({ rol }); },
+    anunciar: r => { rol = r; if (listo) ch.track({ rol }); },
+    anunciarPublica() { this.anunciar('publica'); },
     cerrar: () => { ch.unsubscribe(); db.removeChannel(ch); },
   };
 }
