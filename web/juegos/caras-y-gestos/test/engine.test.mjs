@@ -3,7 +3,8 @@ import test from 'node:test';
 import {
   MAX_MIEMBROS, MAX_NOMBRE, limpiarMiembros, ordenMiembros, agregarMiembro, quitarMiembro, ponerCapitan,
   nuevaPartida, iniciarPartida, empezarTurno, siguientePalabra, acertar, saltar, tiempoAgotado, cerrarTurno, siguienteTurno,
-  resumenTurno, ganador, puntosPalabra, pasoActual, queSigue, jugadorDeTurno, quienActua, ponerRestante, esUltimoTurno,
+  resumenTurno, ganador, puntosPalabra, pasoActual, queSigue, jugadorDeTurno, quienActua, ponerRestante, esUltimoTurno, turnosTotales,
+  MODALIDADES, abrirRebote, cierreAutomatico, limpiarModalidades,
 } from '../js/engine.js';
 
 const P = (id, dificultad = 'facil') => ({ id, texto: 'palabra-' + id, dificultad, categoria: 'x' });
@@ -201,4 +202,192 @@ test('pasoActual y queSigue', () => {
   siguienteTurno(g);
   assert.equal(pasoActual(g), 'final'); assert.match(queSigue(g), /terminó/);
   assert.equal(pasoActual(g, { fin: true }), 'final');
+});
+
+// ---------------------------------------------------------------------------------------------
+// E3: modo palabra, fin por puntos, rebote, modalidades
+// ---------------------------------------------------------------------------------------------
+test('E3 config por defecto: compatible con E2 (modo tiempo, fin por rondas, solo gestos, sin rebote)', () => {
+  const c = nuevaPartida({ equipos: equipos() }).config;
+  assert.deepEqual([c.modo, c.finPor, c.meta, c.rebote, c.reboteSeg, c.modalidades, c.modalidad], ['tiempo', 'rondas', 20, false, 10, ['gestos'], 'azar']);
+});
+
+test('E3 config: límites y valores inválidos (meta 5..200, reboteSeg 3..30, enumerados)', () => {
+  const g = nuevaPartida({ equipos: equipos(), modo: 'rara', finPor: 'x', meta: 1, reboteSeg: 1, rebote: 1 }).config;
+  assert.deepEqual([g.modo, g.finPor, g.meta, g.reboteSeg, g.rebote], ['tiempo', 'rondas', 5, 3, true]);
+  const h = nuevaPartida({ equipos: equipos(), modo: 'palabra', finPor: 'puntos', meta: 9999, reboteSeg: 99 }).config;
+  assert.deepEqual([h.modo, h.finPor, h.meta, h.reboteSeg], ['palabra', 'puntos', 200, 30]);
+  assert.equal(nuevaPartida({ equipos: equipos(), meta: 'abc' }).config.meta, 20);
+});
+
+test('E3 modalidades: se filtran a las válidas sin repetidos; vacío = gestos; la fija debe estar habilitada', () => {
+  assert.deepEqual(limpiarModalidades(['caras', 'xx', 'gestos', 'caras']), ['gestos', 'caras']);
+  assert.deepEqual(limpiarModalidades([]), ['gestos']);
+  assert.deepEqual(limpiarModalidades('sonidos'), ['gestos']);
+  assert.deepEqual(Object.keys(MODALIDADES), ['gestos', 'sonidos', 'palabra', 'caras']);
+  assert.ok(Object.values(MODALIDADES).every(m => m.nombre && m.regla));
+  const c = nuevaPartida({ equipos: equipos(), modalidades: ['sonidos', 'caras'], modalidad: 'caras' }).config;
+  assert.deepEqual([c.modalidades, c.modalidad], [['sonidos', 'caras'], 'caras']);
+  assert.equal(nuevaPartida({ equipos: equipos(), modalidades: ['sonidos'], modalidad: 'caras' }).config.modalidad, 'azar');
+});
+
+test('E3 modalidad por turno: al azar entre las habilitadas (rnd inyectable) o fija', () => {
+  const g = nuevaPartida({ equipos: equipos(), modalidades: ['gestos', 'sonidos', 'caras'], rondas: 3 });
+  iniciarPartida(g, () => 0); assert.equal(g.turno.modalidad, 'gestos');
+  turnoCon(g, 0); siguienteTurno(g, () => 0.5); assert.equal(g.turno.modalidad, 'sonidos');
+  turnoCon(g, 0); siguienteTurno(g, () => 0.99); assert.equal(g.turno.modalidad, 'caras');
+  const f = nuevaPartida({ equipos: equipos(), modalidades: ['gestos', 'palabra'], modalidad: 'palabra' });
+  iniciarPartida(f, () => 0); assert.equal(f.turno.modalidad, 'palabra');
+  const d = partida(); assert.equal(d.turno.modalidad, 'gestos');
+});
+
+test('E3 la palabra de un turno lleva su emoji (caras) y queda en la lista al resolverse', () => {
+  const g = partida({ modalidades: ['caras'] });
+  empezarTurno(g, { ...P('a'), emoji: '😮' });
+  assert.equal(g.turno.actual.emoji, '😮');
+  acertar(g, 'a', 3); assert.equal(g.turno.palabras[0].emoji, '😮');
+});
+
+test('E3 modo palabra: una sola palabra por turno; acertar o saltar la cierra', () => {
+  const g = partida({ modo: 'palabra' });
+  assert.equal(g.turno.modo, 'palabra');
+  empezarTurno(g, P('a', 'media'));
+  assert.equal(cierreAutomatico(g), false, 'con la palabra en juego aún no');
+  assert.ok(acertar(g, 'a', 4));
+  assert.equal(siguientePalabra(g, P('b')), false, 'no hay segunda palabra');
+  assert.equal(cierreAutomatico(g), true);
+  cerrarTurno(g);
+  assert.equal(g.equipos[0].puntos, 3);   // 2 + bono
+  siguienteTurno(g);
+  empezarTurno(g, P('c')); assert.ok(saltar(g, 'c')); assert.equal(cierreAutomatico(g), true);
+  cerrarTurno(g); assert.equal(g.equipos[1].puntos, 0);
+});
+
+test('E3 modo palabra: se acaba el tiempo = perdida y el turno cierra sin puntos', () => {
+  const g = partida({ modo: 'palabra' });
+  empezarTurno(g, P('a')); tiempoAgotado(g); cerrarTurno(g);
+  assert.deepEqual(g.turno.palabras.map(p => p.estado), ['perdida']);
+  assert.equal(g.equipos[0].puntos, 0);
+  assert.equal(cierreAutomatico(partida()), false, 'modo tiempo no cierra solo');
+});
+
+test('E3 fin por puntos: se juega por rondas completas y termina al llegar a la meta con ganador único', () => {
+  const g = partida({ finPor: 'puntos', meta: 5, rondas: 1 });
+  assert.equal(esUltimoTurno(g), false);
+  turnoCon(g, 5, 40);                      // Pumas 5, a media ronda: no termina
+  assert.equal(esUltimoTurno(g), false);
+  siguienteTurno(g); assert.equal(g.fase, 'turno'); assert.equal(g.turnoNum, 2);
+  turnoCon(g, 1, 40);                      // Tigres 1: ronda completa, Pumas ≥ meta y único primero
+  assert.equal(esUltimoTurno(g), true);
+  siguienteTurno(g);
+  assert.equal(g.fase, 'final'); assert.equal(ganador(g).nombre, 'Pumas'); assert.equal(g.desempate, false);
+});
+
+test('E3 fin por puntos: sin llegar a la meta sigue jugando rondas sin límite de rondas configuradas', () => {
+  const g = partida({ finPor: 'puntos', meta: 5, rondas: 1 });
+  for (let i = 0; i < 4; i++) { turnoCon(g, 1, 40); assert.equal(esUltimoTurno(g), false); siguienteTurno(g); assert.equal(g.fase, 'turno'); }
+  assert.equal(g.ronda, 3);
+});
+
+test('E3 fin por puntos: empate en la meta = ronda de desempate de una palabra por equipo hasta desempatar', () => {
+  const g = partida({ finPor: 'puntos', meta: 5, modo: 'tiempo' });
+  turnoCon(g, 5, 40); siguienteTurno(g); turnoCon(g, 5, 40);      // 5 a 5 al cerrar la ronda
+  assert.equal(esUltimoTurno(g), false, 'empatados: no termina');
+  siguienteTurno(g);
+  assert.equal(g.fase, 'turno'); assert.equal(g.desempate, true); assert.equal(g.turno.modo, 'palabra', 'el desempate es de una palabra');
+  turnoCon(g, 1, 40); siguienteTurno(g);                      // Pumas 6
+  assert.equal(g.turno.modo, 'palabra');
+  turnoCon(g, 1, 40);                                         // Tigres 6: otra vez empatados
+  assert.equal(esUltimoTurno(g), false); siguienteTurno(g);
+  assert.equal(g.fase, 'turno'); assert.equal(g.desempate, true);
+  turnoCon(g, 1, 40); siguienteTurno(g);                      // Pumas 7
+  turnoCon(g, 0, 40);                                         // Tigres se queda en 6
+  assert.equal(esUltimoTurno(g), true); siguienteTurno(g);
+  assert.equal(g.fase, 'final'); assert.equal(ganador(g).nombre, 'Pumas');
+});
+
+test('E3 fin por puntos tiene tope de rondas (nadie anota nunca) y termina empatado', () => {
+  const g = partida({ finPor: 'puntos', meta: 5 });
+  let n = 0;
+  while (g.fase === 'turno' && n++ < 500) { turnoCon(g, 0); siguienteTurno(g); }
+  assert.equal(g.fase, 'final'); assert.equal(ganador(g), null); assert.ok(g.ronda <= 31);
+});
+
+test('E3 fin por rondas con empate sigue dando empate (compatibilidad E2)', () => {
+  const g = partida({ rondas: 1 });
+  turnoCon(g, 1, 40); siguienteTurno(g); turnoCon(g, 1, 40); siguienteTurno(g);
+  assert.equal(g.fase, 'final'); assert.equal(ganador(g), null);
+});
+
+test('E3 rebote: solo si está activo, hay palabra en juego y el turno está actuando', () => {
+  const sin = partida(); empezarTurno(sin, P('a'));
+  assert.equal(abrirRebote(sin), false);
+  const g = partida({ rebote: true, reboteSeg: 8 });
+  assert.equal(abrirRebote(g), false, 'turno aún en listo');
+  empezarTurno(g, P('a', 'dificil'));
+  assert.ok(abrirRebote(g, 5000));
+  assert.deepEqual([g.turno.fase, g.turno.restante, g.turno.rebote.equipo, g.turno.rebote.seg, g.turno.actual.id, g.turno.actual.desde], ['rebote', 8, 1, 8, 'a', 5000]);
+  assert.equal(abrirRebote(g), false, 'ya está en rebote');
+  assert.equal(siguientePalabra(g, P('z')), false);
+  const entre = partida({ rebote: true }); empezarTurno(entre, P('a')); acertar(entre, 'a', 3);
+  assert.equal(abrirRebote(entre), false, 'sin palabra en curso no hay qué robar');
+});
+
+test('E3 rebote: robar vale la mitad (redondeo arriba), sin bono, y los puntos son del otro equipo', () => {
+  const casos = [['facil', 1], ['media', 1], ['dificil', 2]];
+  for (const [dif, esperado] of casos) {
+    const g = partida({ rebote: true });
+    empezarTurno(g, P('a', dif)); abrirRebote(g);
+    assert.ok(acertar(g, 'a', 0.5));               // muy rápido: sin bono en el rebote
+    assert.equal(g.turno.palabras[0].estado, 'robada');
+    assert.equal(g.turno.palabras[0].puntos, esperado);
+    assert.equal(cierreAutomatico(g), true);
+    cerrarTurno(g);
+    assert.equal(g.equipos[0].puntos, 0); assert.equal(g.equipos[1].puntos, esperado);
+    const r = resumenTurno(g);
+    assert.deepEqual([r.puntos, r.robadas, r.robo, r.roboEquipo], [0, 1, esperado, 1]);
+  }
+});
+
+test('E3 rebote: resolución idempotente (actor o anfitrión, el primero cuenta) y tiempo agotado = perdida', () => {
+  const g = partida({ rebote: true });
+  empezarTurno(g, P('a', 'media')); abrirRebote(g);
+  assert.ok(acertar(g, 'a', 2)); assert.equal(acertar(g, 'a', 2), false); assert.equal(saltar(g, 'a'), false);
+  cerrarTurno(g); assert.equal(g.equipos[1].puntos, 1); assert.equal(g.turno.palabras.length, 1);
+  siguienteTurno(g);
+  empezarTurno(g, P('b')); abrirRebote(g);
+  assert.ok(tiempoAgotado(g)); assert.equal(g.turno.palabras[0].estado, 'perdida'); assert.equal(tiempoAgotado(g), false);
+  cerrarTurno(g); assert.equal(g.equipos[0].puntos, 0);
+  siguienteTurno(g);
+  empezarTurno(g, P('c')); abrirRebote(g); assert.ok(saltar(g, 'c')); assert.equal(g.turno.palabras[0].estado, 'saltada');
+});
+
+test('E3 rebote: el reloj de rebote se acota a reboteSeg y el equipo del turno conserva sus puntos', () => {
+  const g = partida({ rebote: true, reboteSeg: 12 });
+  empezarTurno(g, P('a')); acertar(g, 'a', 40); siguientePalabra(g, P('b')); abrirRebote(g);
+  ponerRestante(g, 99); assert.equal(g.turno.restante, 12);
+  ponerRestante(g, 4); assert.equal(g.turno.restante, 4);
+  acertar(g, 'b', 1); cerrarTurno(g);
+  assert.deepEqual([g.equipos[0].puntos, g.equipos[1].puntos], [1, 1]);
+});
+
+test('E3 rebote en modo palabra y su "qué sigue"', () => {
+  const g = partida({ modo: 'palabra', rebote: true });
+  empezarTurno(g, P('a')); assert.match(queSigue(g), /Turno de Beto \(Pumas\): le quedan 60 s$/);
+  abrirRebote(g); ponerRestante(g, 7);
+  assert.match(queSigue(g), /Rebote: Tigres puede robar la palabra · le quedan 7 s/);
+  assert.equal(pasoActual(g), 'turno');
+});
+
+test('E3 queSigue: partida por puntos y desempate', () => {
+  const g = partida({ finPor: 'puntos', meta: 5 });
+  turnoCon(g, 5, 40); siguienteTurno(g); turnoCon(g, 5, 40);
+  assert.match(queSigue(g), /siguiente turno en 5 s/);
+  siguienteTurno(g); assert.match(queSigue(g), /desempate/i);
+});
+
+test('E3 modo tiempo y fin por rondas siguen igual: turnosTotales y esUltimoTurno', () => {
+  const g = partida({ rondas: 2 });
+  assert.equal(turnosTotales(g), 4);
+  assert.equal(turnosTotales(partida({ finPor: 'puntos' })), null);
 });

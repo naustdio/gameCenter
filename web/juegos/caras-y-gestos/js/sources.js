@@ -78,16 +78,16 @@ export async function cargarBanco({ fetch: f = globalThis.fetch, env = ENV_BASE,
 }
 
 /**
- * Cola sin repetición de palabras generales, filtrada por niveles y categorías (vacío = todas).
- * `siguiente()` es asíncrona y devuelve {id,texto,dificultad,categoria} (o null si el filtro no deja palabras).
- * Lo ya jugado se recuerda en `storage` (clave cg_jugadas) para no repetir entre partidas.
+ * Cola sin repetición de palabras del `tipo` pedido ('general' o 'cara'), filtrada por niveles y categorías (vacío = todas;
+ * las caras ignoran las categorías). `siguiente()` es asíncrona y devuelve {id,texto,dificultad,categoria} (más `emoji` en las caras)
+ * o null si el filtro no deja palabras. Lo ya jugado se recuerda en `storage` (cg_jugadas / cg_jugadas_cara) para no repetir entre partidas.
  */
-export function crearCola(banco, config = {}, { storage = store, rnd = Math.random } = {}) {
+export function crearCola(banco, config = {}, { storage = store, rnd = Math.random, tipo = 'general' } = {}) {
   const niveles = Array.isArray(config.niveles) && config.niveles.length ? config.niveles : NIVELES;
-  const cats = Array.isArray(config.categorias) ? config.categorias : [];
-  const pool = (banco ?? []).filter(p => p.tipo === 'general' && niveles.includes(p.dificultad) && (!cats.length || cats.includes(p.categoria)))
-    .map(p => ({ id: p.id, texto: p.texto, dificultad: p.dificultad, categoria: p.categoria }));
-  const cola = new ColaPreguntas(pool, { storage, clave: CLAVE_JUGADAS, rnd, campoClave: 'texto' });
+  const cats = tipo === 'cara' || !Array.isArray(config.categorias) ? [] : config.categorias;
+  const pool = (banco ?? []).filter(p => p.tipo === tipo && niveles.includes(p.dificultad) && (!cats.length || cats.includes(p.categoria)))
+    .map(p => ({ id: p.id, texto: p.texto, dificultad: p.dificultad, categoria: p.categoria, ...(tipo === 'cara' ? { emoji: p.emoji } : {}) }));
+  const cola = new ColaPreguntas(pool, { storage, clave: tipo === 'cara' ? `${CLAVE_JUGADAS}_cara` : CLAVE_JUGADAS, rnd, campoClave: 'texto' });
   return {
     get total() { return cola.pool.length; },
     pendientes: () => cola.pendientes().length,

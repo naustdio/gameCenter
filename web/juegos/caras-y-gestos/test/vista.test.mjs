@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { nuevaPartida, iniciarPartida, empezarTurno, siguientePalabra, acertar, saltar, cerrarTurno, pasoActual, queSigue, resumenTurno } from '../js/engine.js';
+import { nuevaPartida, iniciarPartida, empezarTurno, siguientePalabra, acertar, saltar, cerrarTurno, pasoActual, queSigue, resumenTurno, abrirRebote, siguienteTurno } from '../js/engine.js';
 import { instantaneaPublica } from '../js/canal.js';
 import { motorPublico, claseLargo, PASOS } from '../js/vista.js';
 
@@ -44,4 +44,20 @@ test('claseLargo reparte las palabras en tres tamaños', () => {
   assert.equal(claseLargo('Gato'), '');
   assert.equal(claseLargo('Pintar una pared blanca'), 'largo');
   assert.equal(claseLargo('Del plato a la boca se cae la sopa y el caldo'), 'muy-largo');
+});
+
+test('E3 motorPublico: "qué sigue" igual en modo palabra, rebote, puntos y desempate', () => {
+  const g = nuevaPartida({ equipos: [{ nombre: 'Pumas', miembros: [{ nombre: 'Ana' }] }, { nombre: 'Tigres' }], modo: 'palabra', rebote: true, finPor: 'puntos', meta: 2 });
+  iniciarPartida(g); igual(g);
+  empezarTurno(g, P('a', 'Gato')); igual(g, { seg: 30 });
+  abrirRebote(g); igual(g, { seg: 7 }); igual(g);
+  acertar(g, 'a', 1); cerrarTurno(g); igual(g);
+  siguienteTurno(g); empezarTurno(g, P('b', 'Perro')); acertar(g, 'b', 1); cerrarTurno(g); igual(g);
+  g.desempate = true; igual(g);
+});
+
+test('E3 motorPublico no revela la palabra en rebote', () => {
+  const g = nuevaPartida({ equipos: [{ nombre: 'Pumas' }, { nombre: 'Tigres' }], rebote: true });
+  iniciarPartida(g); empezarTurno(g, P('a', 'Secreto-rebote')); abrirRebote(g);
+  assert.ok(!JSON.stringify(motorPublico(instantaneaPublica(g).g)).includes('Secreto-rebote'));
 });

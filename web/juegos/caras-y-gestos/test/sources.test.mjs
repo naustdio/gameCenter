@@ -94,3 +94,12 @@ test('crearCola: al agotarse reinicia sin repetir la última y persiste lo jugad
   assert.equal(c2.pendientes(), 2);
   const p2 = await c2.siguiente(); assert.notEqual(p2.texto, p1.texto);
 });
+
+test('E3 crearCola de caras: solo tipo cara con su emoji, ignora categorías y recuerda lo jugado aparte', async () => {
+  const st = memoria();
+  const cola = crearCola(BANCO, { niveles: ['facil', 'media', 'dificil'], categorias: ['lugares'] }, { storage: st, tipo: 'cara' });
+  assert.equal(cola.total, 1);
+  assert.deepEqual(await cola.siguiente(), { id: 'g', texto: 'g', dificultad: 'facil', categoria: 'caras-y-emociones', emoji: '😮' });
+  assert.ok(st.m.has('cg_jugadas_cara') && !st.m.has('cg_jugadas'));
+  assert.equal(crearCola(BANCO, { niveles: ['media'], categorias: [] }, { storage: null, tipo: 'cara' }).total, 0);
+});

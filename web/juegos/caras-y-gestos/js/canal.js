@@ -2,8 +2,6 @@
 // Regla de oro: la palabra en juego (`g.turno.actual`) NUNCA sale en la instantánea pública.
 import { resumenTurno, ganador, turnosTotales } from './engine.js';
 
-const MODALIDAD = 'gestos';   // E2: solo gestos y cara
-
 const equipoPublico = e => ({ nombre: e.nombre, color: e.color, puntos: e.puntos, miembros: (e.miembros ?? []).map(m => ({ nombre: m.nombre })), capitan: e.capitan ?? 0 });
 
 function turnoPublico(g) {
@@ -12,10 +10,12 @@ function turnoPublico(g) {
   const r = resumenTurno(g);
   return {
     id: t.id, equipo: t.equipo, equipoNombre: g.equipos[t.equipo].nombre, actor: t.actor.nombre, fase: t.fase,
+    modo: t.modo, modalidad: t.modalidad,            // la modalidad se anuncia a todos; la palabra, nunca
+    rebote: t.rebote ? { equipo: t.rebote.equipo, equipoNombre: g.equipos[t.rebote.equipo].nombre, seg: t.rebote.seg } : null,
     segundos: g.config.segundos, restante: t.restante,
-    aciertos: r.aciertos, saltadas: r.saltadas, perdidas: r.perdidas, puntosTurno: r.puntos,
+    aciertos: r.aciertos, saltadas: r.saltadas, perdidas: r.perdidas, robadas: r.robadas, puntosTurno: r.puntos, puntosRobo: r.robo,
     hayPalabra: !!t.actual,                       // solo avisa que hay una palabra en juego, nunca cuál es
-    palabras: t.palabras.map(p => ({ id: p.id, texto: p.texto, dificultad: p.dificultad, categoria: p.categoria, estado: p.estado, puntos: p.puntos, bono: p.bono })),
+    palabras: t.palabras.map(p => ({ id: p.id, texto: p.texto, dificultad: p.dificultad, categoria: p.categoria, emoji: p.emoji ?? null, estado: p.estado, puntos: p.puntos, bono: p.bono })),
   };
 }
 
@@ -25,6 +25,7 @@ export function instantaneaPublica(g, ui = {}) {
     g: {
       fase: g.fase, ronda: g.ronda, rondasMax: g.config.rondas, turnoNum: g.turnoNum, turnosTotal: turnosTotales(g),
       entreTurnos: g.config.entreTurnos, entreSeg: g.config.entreSeg, modoGuiado: g.config.modoGuiado,
+      modo: g.config.modo, finPor: g.config.finPor, meta: g.config.meta, rebote: g.config.rebote, reboteSeg: g.config.reboteSeg, bonoSeg: g.config.bonoSeg, desempate: !!g.desempate,
       equipos: g.equipos.map(equipoPublico),
       turno: turnoPublico(g),
       resumen: g.turno?.fase === 'resumen' ? resumenTurno(g) : null,
@@ -39,10 +40,11 @@ export function instantaneaPublica(g, ui = {}) {
 // Actor -> anfitrión: listo, juicio. El anfitrión valida SIEMPRE lo que llega con `validarJuicio` / `validarListo`.
 // ---------------------------------------------------------------------------------------------
 export const mensajesPrivados = {
-  turno: g => ({ t: 'turno', turnoId: g.turno.id, equipo: g.turno.equipo, equipoNombre: g.equipos[g.turno.equipo].nombre, color: g.equipos[g.turno.equipo].color, actor: g.turno.actor.nombre, modalidad: MODALIDAD, segundos: g.config.segundos }),
+  turno: g => ({ t: 'turno', turnoId: g.turno.id, equipo: g.turno.equipo, equipoNombre: g.equipos[g.turno.equipo].nombre, color: g.equipos[g.turno.equipo].color, actor: g.turno.actor.nombre, modalidad: g.turno.modalidad, modo: g.turno.modo, segundos: g.config.segundos,
+    ...(g.turno.rebote ? { rebote: { equipo: g.turno.rebote.equipo, equipoNombre: g.equipos[g.turno.rebote.equipo].nombre, seg: g.turno.rebote.seg } } : {}) }),
   palabra: g => {
     const a = g.turno?.actual;
-    return a ? { t: 'palabra', turnoId: g.turno.id, palabra: { id: a.id, texto: a.texto, dificultad: a.dificultad }, desde: a.desde } : null;
+    return a ? { t: 'palabra', turnoId: g.turno.id, palabra: { id: a.id, texto: a.texto, dificultad: a.dificultad, emoji: a.emoji ?? null }, desde: a.desde } : null;
   },
   reloj: seg => ({ t: 'reloj', seg }),
   fin: g => ({ t: 'fin', resumen: resumenTurno(g) }),

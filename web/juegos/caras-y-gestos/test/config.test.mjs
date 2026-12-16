@@ -67,3 +67,33 @@ test('sin localStorage (modo privado) no lanza', () => {
   assert.doesNotThrow(() => guardarConfig(normalizar()));
   assert.equal(cargarConfig().rondas, 3);
 });
+
+test('E3 valores por defecto de las variantes', () => {
+  const c = normalizar();
+  assert.deepEqual([c.modo, c.finPor, c.meta, c.rebote, c.reboteSeg, c.modalidades, c.modalidad], ['tiempo', 'rondas', 20, false, 10, ['gestos'], 'azar']);
+  assert.equal(DEFAULTS.meta, 20);
+});
+
+test('E3 límites y enumerados de las variantes', () => {
+  const c = normalizar({ modo: 'palabra', finPor: 'puntos', meta: 1, reboteSeg: 100, rebote: 1 });
+  assert.deepEqual([c.modo, c.finPor, c.meta, c.reboteSeg, c.rebote], ['palabra', 'puntos', 5, 30, true]);
+  assert.deepEqual([normalizar({ meta: 999 }).meta, normalizar({ reboteSeg: 0 }).reboteSeg, normalizar({ meta: 'x' }).meta, normalizar({ meta: '35' }).meta], [200, 3, 20, 35]);
+  const m = normalizar({ modo: 'x', finPor: 'y' });
+  assert.deepEqual([m.modo, m.finPor], ['tiempo', 'rondas']);
+});
+
+test('E3 modalidades: válidas sin repetidos (mínimo gestos) y la fija debe estar habilitada', () => {
+  assert.deepEqual(normalizar({ modalidades: ['caras', 'x', 'sonidos', 'caras'] }).modalidades, ['sonidos', 'caras']);
+  assert.deepEqual(normalizar({ modalidades: [] }).modalidades, ['gestos']);
+  assert.deepEqual(normalizar({ modalidades: 'caras' }).modalidades, ['gestos']);
+  assert.equal(normalizar({ modalidades: ['caras', 'palabra'], modalidad: 'palabra' }).modalidad, 'palabra');
+  assert.equal(normalizar({ modalidades: ['caras'], modalidad: 'palabra' }).modalidad, 'azar');
+  assert.equal(normalizar({ modalidad: 'rara' }).modalidad, 'azar');
+});
+
+test('E3 las variantes sobreviven a guardar y cargar', t => {
+  fakeStorage(t);
+  guardarConfig(normalizar({ modo: 'palabra', finPor: 'puntos', meta: 30, rebote: true, reboteSeg: 15, modalidades: ['gestos', 'caras'], modalidad: 'caras' }));
+  const c = cargarConfig();
+  assert.deepEqual([c.modo, c.finPor, c.meta, c.rebote, c.reboteSeg, c.modalidades, c.modalidad], ['palabra', 'puntos', 30, true, 15, ['gestos', 'caras'], 'caras']);
+});

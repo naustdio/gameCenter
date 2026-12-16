@@ -1,6 +1,6 @@
 // Ajustes de la partida (se guardan en el navegador del anfitrión).
 import { store } from '../../../shared/almacen.js';
-import { limpiarMiembros, limpiarCapitan, NIVELES, COLORES } from './engine.js';
+import { limpiarMiembros, limpiarCapitan, limpiarModalidades, limpiarModalidad, NIVELES, COLORES } from './engine.js';
 
 const CLAVE = 'cg_config';
 
@@ -10,6 +10,8 @@ export const DEFAULTS = {
   equipos: [{ nombre: 'Equipo 1' }, { nombre: 'Equipo 2' }],
   // reglas
   segundos: 60, rondas: 3, bonoSeg: 10, penalizaSalto: false, entreTurnos: 'auto', entreSeg: 5, modoGuiado: true,
+  // variantes (E3)
+  modo: 'tiempo', finPor: 'rondas', meta: 20, rebote: false, reboteSeg: 10, modalidades: ['gestos'], modalidad: 'azar',
   // palabras
   categorias: [], niveles: [...NIVELES],
   // sonido y apariencia
@@ -30,10 +32,13 @@ export function normalizar(c = {}) {
   });
   while (equipos.length < 2) equipos.push({ nombre: `Equipo ${equipos.length + 1}`, color: COLORES[equipos.length], miembros: [], capitan: 0 });
   const niveles = Array.isArray(c.niveles) ? NIVELES.filter(n => c.niveles.includes(n)) : [];
+  const modalidades = limpiarModalidades(c.modalidades);
   return {
     equipos,
     segundos: num(c.segundos, 5, 180, d.segundos), rondas: num(c.rondas, 1, 10, d.rondas), bonoSeg: num(c.bonoSeg, 0, 60, d.bonoSeg),
     penalizaSalto: !!c.penalizaSalto, entreTurnos: c.entreTurnos === 'manual' ? 'manual' : 'auto', entreSeg: num(c.entreSeg, 0, 30, d.entreSeg), modoGuiado: c.modoGuiado !== false,
+    modo: c.modo === 'palabra' ? 'palabra' : 'tiempo', finPor: c.finPor === 'puntos' ? 'puntos' : 'rondas', meta: num(c.meta, 5, 200, d.meta),
+    rebote: !!c.rebote, reboteSeg: num(c.reboteSeg, 3, 30, d.reboteSeg), modalidades, modalidad: limpiarModalidad(c.modalidad, modalidades),
     categorias: Array.isArray(c.categorias) ? c.categorias.map(String).filter(Boolean) : [],
     niveles: niveles.length ? niveles : [...NIVELES],
     pantalla: c.pantalla === 'linea' ? 'linea' : 'local',

@@ -27,10 +27,11 @@ export function pintarPasos(ol, paso) {
 // (solo nombres, estados y puntos que ya son públicos: nunca la palabra en juego).
 export const motorPublico = gp => ({
   fase: gp.fase, ronda: gp.ronda, turnoNum: gp.turnoNum, equipos: gp.equipos,
-  config: { rondas: gp.rondasMax, entreTurnos: gp.entreTurnos, entreSeg: gp.entreSeg, modoGuiado: gp.modoGuiado },
+  desempate: !!gp.desempate,
+  config: { rondas: gp.rondasMax, entreTurnos: gp.entreTurnos, entreSeg: gp.entreSeg, modoGuiado: gp.modoGuiado, modo: gp.modo, finPor: gp.finPor, meta: gp.meta, rebote: gp.rebote, reboteSeg: gp.reboteSeg },
   turno: gp.turno && {
-    id: gp.turno.id, equipo: gp.turno.equipo, actor: { nombre: gp.turno.actor }, fase: gp.turno.fase, palabras: gp.turno.palabras,
-    restante: gp.turno.restante, puntos: gp.turno.puntosTurno, actual: null,
+    id: gp.turno.id, equipo: gp.turno.equipo, actor: { nombre: gp.turno.actor }, fase: gp.turno.fase, palabras: gp.turno.palabras, modo: gp.turno.modo, modalidad: gp.turno.modalidad,
+    rebote: gp.turno.rebote, restante: gp.turno.restante, puntos: gp.turno.puntosTurno, actual: null,
   },
 });
 

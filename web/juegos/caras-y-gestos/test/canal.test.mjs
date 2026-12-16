@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { nuevaPartida, iniciarPartida, empezarTurno, siguientePalabra, acertar, saltar, tiempoAgotado, cerrarTurno, siguienteTurno, ponerRestante } from '../js/engine.js';
+import { nuevaPartida, iniciarPartida, empezarTurno, siguientePalabra, acertar, saltar, tiempoAgotado, cerrarTurno, siguienteTurno, ponerRestante, abrirRebote } from '../js/engine.js';
 import { instantaneaPublica, mensajesPrivados, validarJuicio, validarListo } from '../js/canal.js';
 
 const P = (id, texto, dificultad = 'media') => ({ id, texto, dificultad, categoria: 'animales' });
@@ -54,11 +54,11 @@ test('expone equipos con miembros y capitán, sin jugadorId, y el resumen del tu
 
 test('mensajes privados: formas exactas', () => {
   const g = nueva();
-  assert.deepEqual(mensajesPrivados.turno(g), { t: 'turno', turnoId: g.turno.id, equipo: 0, equipoNombre: 'Pumas', color: g.equipos[0].color, actor: 'Ana', modalidad: 'gestos', segundos: 60 });
+  assert.deepEqual(mensajesPrivados.turno(g), { t: 'turno', turnoId: g.turno.id, equipo: 0, equipoNombre: 'Pumas', color: g.equipos[0].color, actor: 'Ana', modalidad: 'gestos', modo: 'tiempo', segundos: 60 });
   assert.equal(mensajesPrivados.palabra(g), null, 'sin palabra aún');
   empezarTurno(g, P('a', 'Elefante', 'dificil'));
   const m = mensajesPrivados.palabra(g);
-  assert.deepEqual(m, { t: 'palabra', turnoId: g.turno.id, palabra: { id: 'a', texto: 'Elefante', dificultad: 'dificil' }, desde: g.turno.actual.desde });
+  assert.deepEqual(m, { t: 'palabra', turnoId: g.turno.id, palabra: { id: 'a', texto: 'Elefante', dificultad: 'dificil', emoji: null }, desde: g.turno.actual.desde });
   assert.deepEqual(mensajesPrivados.reloj(41), { t: 'reloj', seg: 41 });
   assert.deepEqual(mensajesPrivados.listo('t1'), { t: 'listo', turnoId: 't1' });
   assert.deepEqual(mensajesPrivados.juicio('t1', 'a', 'acertada'), { t: 'juicio', turnoId: 't1', palabraId: 'a', accion: 'acertada' });
@@ -77,4 +77,49 @@ test('validarJuicio acepta solo el turno y la palabra vigentes y acciones conoci
   assert.equal(validarListo({ t: 'listo', turnoId: 't1' }, 't1'), true);
   assert.equal(validarListo({ t: 'listo', turnoId: 't2' }, 't1'), false);
   assert.equal(validarListo(null, 't1'), false);
+});
+
+const nuevaE3 = cfg => iniciarPartida(nuevaPartida({
+  equipos: [{ nombre: 'Pumas', miembros: [{ nombre: 'Ana' }, { nombre: 'Beto' }] }, { nombre: 'Tigres' }], rondas: 1, ...cfg,
+}), () => 0.99);
+
+test('E3 la instantánea pública expone reglas y modalidad, pero no la palabra ni su emoji en juego', () => {
+  const g = nuevaE3({ modo: 'palabra', finPor: 'puntos', meta: 12, rebote: true, reboteSeg: 9, modalidades: ['gestos', 'caras'] });
+  assert.equal(g.turno.modalidad, 'caras');
+  empezarTurno(g, { ...P('a', 'Sorprendido-secreto'), emoji: '😮' });
+  const s = instantaneaPublica(g, {});
+  const txt = JSON.stringify(s);
+  assert.ok(!txt.includes('Sorprendido-secreto') && !txt.includes('😮'), 'ni texto ni emoji de la palabra en juego');
+  assert.deepEqual([s.g.modo, s.g.finPor, s.g.meta, s.g.rebote, s.g.reboteSeg, s.g.desempate, s.g.turnosTotal], ['palabra', 'puntos', 12, true, 9, false, null]);
+  assert.deepEqual([s.g.turno.modo, s.g.turno.modalidad, s.g.turno.rebote], ['palabra', 'caras', null]);
+  acertar(g, 'a', 3);
+  const t = instantaneaPublica(g, {}).g.turno;
+  assert.equal(t.palabras[0].emoji, '😮', 'ya resuelta: sí se revela');
+});
+
+test('E3 durante el rebote la pública sabe quién roba y cuánto tiempo, sin la palabra', () => {
+  const g = nuevaE3({ rebote: true, reboteSeg: 8 });
+  empezarTurno(g, P('a', 'Camaleón-oculto', 'dificil')); abrirRebote(g);
+  const s = instantaneaPublica(g, {});
+  assert.ok(!JSON.stringify(s).includes('Camaleón-oculto'));
+  assert.deepEqual([s.g.turno.fase, s.g.turno.hayPalabra, s.g.turno.rebote], ['rebote', true, { equipo: 1, equipoNombre: 'Tigres', seg: 8 }]);
+  acertar(g, 'a', 1); cerrarTurno(g);
+  const r = instantaneaPublica(g, {}).g;
+  assert.deepEqual([r.resumen.robadas, r.resumen.robo, r.resumen.roboEquipoNombre], [1, 2, 'Tigres']);
+  assert.equal(r.turno.palabras[0].estado, 'robada');
+  assert.equal(r.equipos[1].puntos, 2);
+});
+
+test('E3 mensajes privados: modalidad y modo del turno, emoji en la palabra y reloj de rebote', () => {
+  const g = nuevaE3({ modalidades: ['caras'], modo: 'palabra' });
+  const t = mensajesPrivados.turno(g);
+  assert.deepEqual([t.modalidad, t.modo], ['caras', 'palabra']);
+  empezarTurno(g, { ...P('a', 'Enojado'), emoji: '😠' });
+  assert.deepEqual(mensajesPrivados.palabra(g).palabra, { id: 'a', texto: 'Enojado', dificultad: 'media', emoji: '😠' });
+  const r = nuevaE3({ rebote: true, reboteSeg: 6 }); empezarTurno(r, P('a', 'x')); abrirRebote(r);
+  assert.deepEqual([mensajesPrivados.turno(r).rebote, mensajesPrivados.palabra(r).palabra.id], [{ equipo: 1, equipoNombre: 'Tigres', seg: 6 }, 'a']);
+});
+
+test('E3 validarJuicio sigue sirviendo en rebote (misma palabra, mismo turno)', () => {
+  assert.equal(validarJuicio({ t: 'juicio', turnoId: 't1', palabraId: 'a', accion: 'acertada' }, 't1', 'a'), 'acertada');
 });
