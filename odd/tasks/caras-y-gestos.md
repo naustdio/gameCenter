@@ -11,7 +11,7 @@ Segundo juego del Game Center: mímica (un actor ve la palabra en su celular, su
 ## Entregas
 - [x] E1 Datos y administración + refactor shared (pgTAP 24+7+8+12, ia 17, shared 10, mx 106, e2e mx 28+21+25+17+22+50+59+36, gamecenter 22, admin 53, auditoría 160 estados 0 hallazgos)
 - [x] E2 (implementado en la rama, pendiente de probar con celulares reales) Juego base: registro, modo tiempo, actor privado, juez doble, TV con revelado y marcador, fin por rondas.
-- [ ] E3 Variantes y pulido: modo palabra, fin por puntos, rebote, modalidades, bono, sonidos, auditoría, docs.
+- [x] E3 (implementado en la rama, pendiente de probar con TV y celulares reales) Variantes y pulido: modo palabra, fin por puntos con desempate, rebote, modalidades, bono ajustable, sonidos, auditoría, docs. Commits: `5ed247e` (E3a motor, canal, configuración y colas), `bf180fe` (E3b interfaz y e2e `variantes.mjs`) y el commit de pruebas de diseño y documentación que cierra la entrega.
 
 ## E1 — Especificación
 ### E1a (datos, IA, panel) — escritor 1
@@ -54,6 +54,15 @@ Unitarias `test/engine.test.mjs` (+ canal si hace falta); e2e `web/juegos/caras-
 - Limitación: el `jugadorId` viaja una vez por la sala en el mensaje de registro; no hay canal seguro previo para repartir secretos. Mejorarlo exigiría un secreto que el anfitrión entregue fuera de banda (p. ej. en un QR del registro).
 
 
-## E3 — Especificación (en curso)
+## E3 — Especificación
 Decisiones ya tomadas (ver arriba): modo palabra (una palabra por turno con su reloj; acierto o tiempo cierra el turno), fin por puntos (primero en llegar a X, defecto 20; empate = palabra extra) o por rondas (a elegir), rebote opcional (al agotarse el tiempo de la palabra en curso, el otro equipo tiene `reboteSeg`=10 s para robarla por la mitad de puntos, redondeo hacia arriba), modalidades (gestos y cara · solo sonidos · una palabra de pista · caras/emojis con palabras tipo `cara`; el anfitrión habilita las que quiera y cada turno se asigna al azar entre las habilitadas o la elige él; se muestra al actor y a la TV), bono de rapidez ajustable en UI (`bonoSeg`), sonidos extra.
 Orden: E3a motor+canal+config con pruebas RED→GREEN; E3b UI host/TV/celular + e2e (modo palabra, fin por puntos, rebote, modalidades, privacidad) + auditoría + ritmo-tv + docs. 100 Mexicanos intacto.
+
+
+## E3 — Resultado
+- Motor (`js/engine.js`): config nueva `modo` ('tiempo'|'palabra'), `finPor` ('rondas'|'puntos'), `meta` 5..200 (defecto 20), `rebote`, `reboteSeg` 3..30 (defecto 10), `modalidades` (gestos, sonidos, palabra, caras; vacío = gestos) y `modalidad` ('azar' o una habilitada). Por defecto todo es igual que en E2.
+- Decisiones: (1) fin por puntos se decide solo al cerrar una **ronda completa** (así ningún equipo juega menos turnos): con la meta alcanzada y un líder único gana; si empatan arriba, rondas de **desempate de una sola palabra por equipo** hasta desempatar; tope de 30 rondas (termina empatado). Por rondas, el empate sigue dando empate. (2) El rebote aplica en ambos modos: al agotarse el tiempo con una palabra en curso el turno pasa a `fase:'rebote'`; el actor sigue viendo la palabra, el otro equipo tiene `reboteSeg`, "Acertaron" = robada (mitad de puntos, redondeo arriba, sin bono, puntos del otro equipo, estado `robada`), "Rendirse" o tiempo = nada; la primera resolución (actor o anfitrión) cuenta. (3) En modo palabra "Saltar" se llama "Rendirse" y cierra el turno con 0; el cierre automático espera 2,6 s para que la TV vea el revelado. (4) La modalidad `caras` usa palabras tipo `cara` (cola aparte `cg_jugadas_cara`, ignora categorías, respeta niveles); las demás usan `general`. (5) Sonidos extra reutilizan los mp3 existentes (rebote y desempate = Inicio.wav, robo = correcto.mp3). (6) Íconos nuevos en `shared/iconos.svg` (Phosphor): speaker-high, chat-circle-text, arrows-clockwise, lightning.
+- Privacidad: la instantánea pública expone modo, meta, rebote, modalidad y `ultimo`, pero nunca `turno.actual` (texto ni emoji); durante el rebote solo dice quién roba y cuánto tiempo.
+- Corrección de diseño encontrada por la auditoría: la lista de palabras de la tarjeta de resumen/revelado de la TV tomaba el ancho de la palabra más larga y ensanchaba la tarjeta (ahora `width:100%` y se recorta con «…»).
+- Pruebas: unitarias `web/juegos/caras-y-gestos/test` 72; e2e `partida.mjs` 82, `variantes.mjs` 95 (configuración, modo palabra + puntos + desempate, rebote en ambos modos, 4 modalidades fijas + azar, privacidad por tramas de TV y espectador); `ritmo-tv.mjs` sin huecos en 7 tamaños, incluidos 7 estados nuevos fabricados con nombres largos; auditoría de diseño 254 estados, 0 hallazgos; 100 Mexicanos intacto (106 unitarias, e2e 28/21/25/17/22/50/59/36, gamecenter 22).
+- Limitación: el celular espectador del e2e solo mira (no está registrado); un celular registrado de otro equipo sí recibe su propia palabra cuando le toca actuar, como corresponde.

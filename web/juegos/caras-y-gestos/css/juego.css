@@ -178,6 +178,7 @@ body.vista-publica { overflow:hidden; display:flex; flex-direction:column; heigh
 .cierre-pub .cierre-texto { font-size:clamp(1.4rem,5.4vh,3.2rem); font-weight:900; color:var(--dorado); line-height:1.1; overflow-wrap:anywhere; }
 .cierre-pub .cierre-detalle { font-size:clamp(1rem,2.8vh,1.6rem); line-height:1.25; }
 .cierre-pub .palabras { max-height:30vh; overflow:hidden; }
+#rev-lista, .cierre-pub .palabras { width:100%; min-width:0; }      /* con ancho fijo la palabra más larga se recorta con «…» en vez de ensanchar la tarjeta */
 .cierre-pub .pal { font-size:clamp(.95rem,2.6vh,1.5rem); }
 .cierre-pub .cierre-cuenta { font-size:clamp(1rem,2.8vh,1.6rem); color:#fff; background:#ffffff1f; border-radius:999px; padding:clamp(3px,.8vh,8px) 20px; min-height:0; }
 .cierre-pub .cierre-cuenta[hidden] { display:none; }

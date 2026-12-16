@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 const BASE = process.argv[2] ?? 'http://127.0.0.1:8766/juegos/caras-y-gestos', OUT = process.argv[3] ?? './cg-ritmo';
 const b = await chromium.launch();
 const host = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
-const tv = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+let tv = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
 host.on('dialog', d => d.accept());
 await host.goto(`${BASE}/`); await host.click('#menu [data-ir="config"]');
 await host.waitForFunction(() => document.querySelector('#n-banco').textContent.includes('·'));
@@ -67,6 +67,41 @@ await host.click('#btn-empezar-turno'); await host.waitForSelector('#btn-acierto
 await host.click('#btn-terminar-turno'); await host.waitForSelector('#cierre:not([hidden])'); await host.click('#cierre-acc button');
 await tv.waitForSelector('#final.activa'); await new Promise(r => setTimeout(r, 4500));   // el confeti ya terminó
 await recorrer('final');
+
+// ---- Variantes de la entrega 3: estados fabricados con el motor real y enviados a una TV por BroadcastChannel (misma sala local), con nombres largos ----
+await tv.context().close();
+const ctxSim = await b.newContext({ viewport: { width: 1280, height: 720 } });
+const sim = await ctxSim.newPage(); await sim.goto(`${BASE}/css/juego.css`);
+tv = await ctxSim.newPage(); await tv.goto(`${BASE}/publico.html?sala=ZZZZ`); await tv.waitForSelector('#espera.activa');
+const publicar = escenario => sim.evaluate(async escenario => {
+  const E = await import('/juegos/caras-y-gestos/js/engine.js'), C = await import('/juegos/caras-y-gestos/js/canal.js');
+  const bc = new BroadcastChannel('cg-ZZZZ');
+  const g = E.nuevaPartida({
+    equipos: [{ nombre: 'Los Pumas de la Montaña', miembros: [{ nombre: 'Juan Carlos Alberto' }] }, { nombre: 'Las Águilas Reales Doradas', miembros: [{ nombre: 'Óscar' }] }],
+    modo: escenario === 'palabra' ? 'palabra' : 'tiempo', finPor: 'puntos', meta: 200, rebote: true, bonoSeg: 10,
+    modalidades: ['gestos', 'sonidos', 'palabra', 'caras'], modalidad: escenario === 'sonidos' ? 'sonidos' : 'caras',
+  });
+  E.iniciarPartida(g);
+  g.equipos[0].puntos = 145; g.equipos[1].puntos = 139; g.ronda = 12; g.turnoNum = 23;
+  if (escenario === 'desempate') g.desempate = true;
+  const larga = { id: 'a', texto: 'Una palabra bastante larga de verdad', dificultad: 'dificil', categoria: 'x', emoji: '😮' };
+  E.empezarTurno(g, larga);
+  const ui = { tema: 'azul', fuente: 100, volumen: 80, silencio: true };
+  if (escenario === 'rebote') { E.abrirRebote(g); E.ponerRestante(g, 7); }
+  if (escenario === 'robada' || escenario === 'resumen-robo') { E.abrirRebote(g); E.acertar(g, 'a', 1); }
+  if (escenario === 'resumen-robo') { E.cerrarTurno(g); ui.entre = { seg: 3, pausa: false }; }
+  if (escenario === 'cara') E.acertar(g, 'a', 2);
+  if (escenario === 'desempate') { E.acertar(g, 'a', 2); }
+  bc.postMessage({ t: 'estado', ...C.instantaneaPublica(g, ui) });
+  if (g.turno.fase !== 'resumen') bc.postMessage({ t: 'reloj', seg: g.turno.restante });
+  if (escenario === 'resumen-robo') bc.postMessage({ t: 'entre', seg: 3, pausa: false });
+  bc.close();
+}, escenario);
+for (const esc of ['palabra', 'sonidos', 'rebote', 'robada', 'cara', 'desempate', 'resumen-robo']) {
+  await publicar(esc); await tv.waitForSelector('#juego.activa'); await new Promise(r => setTimeout(r, 600));
+  await recorrer('v-' + esc);
+}
+await ctxSim.close();
 console.log(problemas ? `\n${problemas} combinaciones con problemas` : '\nSin huecos, sin desplazamiento y sin desbordes en los 7 tamaños');
 await b.close();
 process.exit(problemas ? 1 : 0);

@@ -354,6 +354,41 @@ for (const vp of VPS) {
     await marcar(host, vp, 'caras-host-final'); await marcar(tv, tvp, 'caras-tv-final'); await marcar(esp, cv, 'caras-cel-final', { completa: false });
     await ch.close(); await ct.close(); await cc.close(); await cs.close();
   });
+
+  // ---- 9. Caras y Gestos, variantes: modo palabra + fin por puntos + rebote + modalidad "caras" (emoji); configuración con todo visible, rebote, robo y resumen
+  await intentar(`${vp.nombre}: Caras y Gestos variantes`, async () => {
+    const ch = await ctx(), ct = await browser.newContext({ viewport: vp.tv, hasTouch: vp.movil }), cc = await browser.newContext({ ...devices['iPhone 13'] });
+    const host = await ch.newPage(), tv = await ct.newPage(), cel = await cc.newPage();
+    host.on('dialog', d => d.accept());
+    const cv = { nombre: vp.nombre, movil: true }, tvp = { ...vp, movil: false };
+    await host.goto(`${CARAS}/`); await host.click('#menu [data-ir="config"]'); await host.waitForFunction(() => document.querySelector('#n-banco').textContent.includes('·'));
+    await host.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true; }));
+    await host.selectOption('select[name=modo]', 'palabra'); await host.selectOption('select[name=finPor]', 'puntos'); await host.check('input[name=rebote]');
+    for (const m of ['sonidos', 'palabra', 'caras']) await host.check(`#modalidades input[value=${m}]`);
+    await host.selectOption('select[name=modalidad]', 'caras');
+    await marcar(host, vp, 'caras-host-configuracion-variantes');
+    await host.fill('input[name=segundos]', '5'); await host.fill('input[name=reboteSeg]', '30'); await host.fill('input[name=meta]', '5'); await host.fill('input[name=bonoSeg]', '0');
+    await host.selectOption('select[name=pantalla]', 'linea'); await host.selectOption('select[name=entreTurnos]', 'manual');
+    await host.click('#form-config button[type=submit]'); await host.waitForSelector('#registro.activa'); await host.waitForSelector('#reg-codigo');
+    const sala = (await host.textContent('#reg-codigo')).trim();
+    await tv.goto(`${CARAS}/publico.html?sala=${sala}`); await tv.waitForSelector('#roster:not([hidden])', { timeout: 15000 });
+    await cel.goto(`${CARAS}/jugador.html?sala=${sala}&equipo=1`); await cel.waitForSelector('#nombre.activa');
+    await cel.fill('#rnombre', 'Ana'); await cel.tap('#n-boton'); await cel.waitForFunction(() => document.querySelector('#e-quien').textContent.includes('Registrado'), null, { timeout: 15000 });
+    await host.click('#btn-empezar'); await host.waitForSelector('#juego.activa'); await tv.waitForSelector('#juego.activa', { timeout: 10000 });
+    await cel.waitForSelector('#v-prep:not([hidden])', { timeout: 10000 });
+    await marcar(host, vp, 'caras-host-variantes-turno-listo'); await marcar(tv, tvp, 'caras-tv-variantes-turno-listo'); await marcar(cel, cv, 'caras-cel-variantes-preparacion', { completa: false });
+    await cel.tap('#btn-listo'); await cel.waitForSelector('#v-palabra:not([hidden])', { timeout: 15000 });
+    await host.click('#btn-ver');
+    await marcar(cel, cv, 'caras-cel-variantes-palabra-con-emoji', { completa: false }); await marcar(host, vp, 'caras-host-variantes-actuando'); await marcar(tv, tvp, 'caras-tv-variantes-adivinando');
+    await tv.waitForFunction(() => document.querySelector('#t-tag').textContent === 'Rebote', null, { timeout: 15000 });
+    await tv.waitForFunction(() => document.querySelector('#aviso').hidden, null, { timeout: 8000 });     // pasó el aviso a pantalla completa
+    await marcar(tv, tvp, 'caras-tv-rebote'); await marcar(host, vp, 'caras-host-rebote'); await marcar(cel, cv, 'caras-cel-rebote', { completa: false });
+    await cel.tap('#p-acierto'); await tv.waitForFunction(() => document.querySelector('#revela').dataset.estado === 'robada', null, { timeout: 8000 });
+    await marcar(tv, tvp, 'caras-tv-palabra-robada');
+    await host.waitForSelector('#cierre:not([hidden])', { timeout: 10000 }); await tv.waitForSelector('#cierre-pub:not([hidden])'); await cel.waitForSelector('#v-fin:not([hidden])');
+    await marcar(host, vp, 'caras-host-resumen-con-robo'); await marcar(tv, tvp, 'caras-tv-resumen-con-robo'); await marcar(cel, cv, 'caras-cel-resumen-con-robo', { completa: false });
+    await ch.close(); await ct.close(); await cc.close();
+  });
 }
 await browser.close();
 

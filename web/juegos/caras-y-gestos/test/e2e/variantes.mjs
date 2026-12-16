@@ -247,6 +247,7 @@ console.log('--- C. rebote en modo tiempo');
   const w2 = await txt(ana, '#p-texto'), t20 = Date.now() - 500;
   ok('en modo tiempo llega una segunda palabra y el botón sigue diciendo "Saltar"', w2 !== w1 && await txt(ana, '#p-salto') === 'Saltar');
   await host.waitForFunction(() => document.querySelector('#turno-quien').textContent.startsWith('Rebote'), null, { timeout: 15000 });
+  await tv.waitForFunction(() => document.querySelector('#t-tag').textContent === 'Rebote', null, { timeout: 8000 });
   ok('al terminar el tiempo con la 2.ª palabra en curso se abre el rebote (el aciertos ya sumados no se pierden)', (await txt(tv, '#t-tag')) === 'Rebote' && (await txt(tv, '#aciertos')).startsWith('1 acierto'), await txt(tv, '#aciertos'));
   const tr = Date.now(); await host.click('#btn-salto');       // "Rendirse": nadie roba la palabra
   anotar(w2, t20, tr, 'ana');
