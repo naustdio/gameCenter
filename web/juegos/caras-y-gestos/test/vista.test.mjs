@@ -61,3 +61,21 @@ test('E3 motorPublico no revela la palabra en rebote', () => {
   iniciarPartida(g); empezarTurno(g, P('a', 'Secreto-rebote')); abrirRebote(g);
   assert.ok(!JSON.stringify(motorPublico(instantaneaPublica(g).g)).includes('Secreto-rebote'));
 });
+
+test('E3 detalleResumen y textoPalabra', async () => {
+  const { detalleResumen, textoPalabra } = await import('../js/vista.js');
+  assert.equal(detalleResumen({ aciertos: 2, saltadas: 1, perdidas: 0, robo: 0 }), '2 aciertos · 1 saltada · 0 perdidas');
+  assert.equal(detalleResumen({ aciertos: 0, saltadas: 0, perdidas: 0, robo: 1, roboEquipoNombre: 'Tigres' }), '0 aciertos · 0 saltadas · 0 perdidas · Tigres robó 1 punto');
+  assert.equal(textoPalabra({ texto: 'Feliz', emoji: '😀' }), '😀 Feliz');
+  assert.equal(textoPalabra({ texto: 'Gato', emoji: null }), 'Gato');
+});
+
+test('E3 textoRonda: por rondas, por puntos y desempate', async () => {
+  const { textoRonda } = await import('../js/vista.js');
+  const g = nueva({ rondas: 2 }); iniciarPartida(g);
+  assert.equal(textoRonda(g), 'Ronda 1 de 2 · Turno 1 de 4');
+  assert.equal(textoRonda(motorPublico(instantaneaPublica(g).g)), 'Ronda 1 de 2 · Turno 1 de 4');
+  const p = nuevaPartida({ equipos: ['A', 'B'], finPor: 'puntos', meta: 25 }); iniciarPartida(p);
+  assert.equal(textoRonda(p), 'Ronda 1 · Meta 25 puntos · Turno 1');
+  p.desempate = true; assert.equal(textoRonda(motorPublico(instantaneaPublica(p).g)), 'Desempate · Ronda 1 · Meta 25 puntos · Turno 1');
+});

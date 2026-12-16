@@ -9,10 +9,10 @@ export const TOPE_RONDAS = 30;      // fin por puntos: si nadie llega a la meta,
 
 // Modalidades: cómo actúa quien tiene la palabra. 'caras' usa palabras de tipo `cara` (con emoji); las demás, de tipo `general`.
 export const MODALIDADES = {
-  gestos: { nombre: 'Gestos y cara', regla: 'Solo gestos y cara: no hables ni escribas. Tu equipo adivina.', tipo: 'general' },
-  sonidos: { nombre: 'Solo sonidos', regla: 'Solo sonidos: haz ruidos, pero no digas palabras ni uses gestos.', tipo: 'general' },
-  palabra: { nombre: 'Una palabra', regla: 'Puedes decir UNA sola palabra como pista (nunca la palabra misma).', tipo: 'general' },
-  caras: { nombre: 'Caras y emojis', regla: 'Imita con tu cara esta expresión. No hables.', tipo: 'cara' },
+  gestos: { nombre: 'Gestos y cara', icono: 'hand-waving', regla: 'Solo gestos y cara: no hables ni escribas. Tu equipo adivina.', tipo: 'general' },
+  sonidos: { nombre: 'Solo sonidos', icono: 'speaker-high', regla: 'Solo sonidos: haz ruidos, pero no digas palabras ni uses gestos.', tipo: 'general' },
+  palabra: { nombre: 'Una palabra', icono: 'chat-circle-text', regla: 'Puedes decir UNA sola palabra como pista (nunca la palabra misma).', tipo: 'general' },
+  caras: { nombre: 'Caras y emojis', icono: 'smiley', regla: 'Imita con tu cara esta expresión. No hables.', tipo: 'cara' },
 };
 export const tipoDeModalidad = m => MODALIDADES[m]?.tipo ?? 'general';
 // Lista de modalidades habilitadas: solo las válidas, sin repetidos y en el orden de MODALIDADES; vacía = solo gestos.

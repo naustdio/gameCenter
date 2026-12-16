@@ -60,7 +60,8 @@
   <div id="v-prep" class="vista">
     <h2 class="v-titulo">¡Te toca actuar!</h2>
     <p class="v-sub" id="v-prep-info"></p>
-    <p class="v-reglas">Solo gestos y cara: no hables ni escribas. Tu equipo adivina.</p>
+    <span id="v-prep-mod" class="pildora"></span>
+    <p class="v-reglas" id="v-prep-regla"></p>
     <button class="btn grande gigante" id="btn-listo">¡Estoy listo!</button>
   </div>
   <div id="v-cuenta" class="vista" hidden>
@@ -72,7 +73,8 @@
   </div>
   <div id="v-palabra" class="vista" hidden>
     <div class="p-cab"><span id="p-nivel" class="pildora"></span><span id="p-reloj" class="reloj en-linea"></span></div>
-    <div id="p-texto" class="p-texto"></div>
+    <div id="p-texto" class="p-texto"><span id="p-emoji" class="p-emoji" hidden></span><span id="p-palabra"></span></div>
+    <p id="p-regla" class="v-reglas"></p>
     <p id="p-nota" class="p-nota"></p>
     <div class="p-botones">
       <button class="btn verde grande" id="p-acierto">Acertaron</button>

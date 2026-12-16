@@ -2,8 +2,8 @@
 // cuando le toca actuar y manda sus juicios. Quien no actúa (aunque esté registrado) nunca recibe una palabra en juego.
 import { crearCanalLocal, crearCanalRealtime, crearCanalJugador, esSalaEnLinea, limpiarSala, idPrivado } from './red.js';
 import { crearDb, conIcono } from '../../../shared/gc.js';
-import { pintarPalabras, aplicarApariencia, motorPublico, plural } from './vista.js';
-import { queSigue, limpiarNombre, MAX_MIEMBROS } from './engine.js';
+import { pintarPalabras, aplicarApariencia, motorPublico, plural, detalleResumen } from './vista.js';
+import { queSigue, limpiarNombre, MAX_MIEMBROS, MODALIDADES } from './engine.js';
 import { mensajesPrivados as M } from './canal.js';
 import { confetti } from '../../../shared/confetti.js';
 
@@ -145,7 +145,7 @@ function pantalla() {
 function vistaTurno() {
   const fase = pub.turno.fase;
   if (fase === 'resumen' || pv.fin) return 'fin';
-  if (pv.palabra && fase === 'actuando') return 'palabra';
+  if (pv.palabra && (fase === 'actuando' || fase === 'rebote')) return 'palabra';
   if (pv.cuenta) return 'cuenta';
   if (pv.listo) return 'espera';
   return 'prep';
@@ -188,7 +188,7 @@ function pintarEspera() {
   if (!pub) { info.textContent = 'Esperando al anfitrión…'; pts.replaceChildren(); return; }
   const gp = motorPublico(pub);
   if (pub.fase === 'registro') info.textContent = 'Esperando a que empiece la partida. Ya puedes dejar el celular: te avisaremos cuando te toque actuar.';
-  else info.textContent = queSigue(gp, { seg: gp.turno?.fase === 'actuando' ? relojPub ?? gp.turno.restante : pubUi.entre?.seg });
+  else info.textContent = queSigue(gp, { seg: gp.turno?.fase === 'actuando' || gp.turno?.fase === 'rebote' ? relojPub ?? gp.turno.restante : pubUi.entre?.seg });
   pts.replaceChildren(...pub.equipos.map(t => { const s = document.createElement('span'); s.className = 'chip-marcador'; s.style.setProperty('--c', t.color); s.append(t.nombre + ' ', Object.assign(document.createElement('b'), { textContent: t.puntos })); return s; }));
   if (pub.fase === 'final') {
     const gan = pub.ganador === null ? null : pub.equipos[pub.ganador];
@@ -200,23 +200,31 @@ function pintarEspera() {
 function pintarTurno() {
   const v = vistaTurno();
   for (const id of ['prep', 'cuenta', 'espera', 'palabra', 'fin']) $('#v-' + id).hidden = id !== v;
-  if (v === 'prep') $('#v-prep-info').textContent = `${pv.turno.equipoNombre}: tienes ${pv.turno.segundos} segundos.`;
+  if (v === 'prep') {
+    const mod = MODALIDADES[pv.turno.modalidad] ?? MODALIDADES.gestos;
+    $('#v-prep-info').textContent = `${pv.turno.equipoNombre}: tienes ${pv.turno.segundos} segundos${pv.turno.modo === 'palabra' ? ' para UNA sola palabra' : ''}.`;
+    conIcono($('#v-prep-mod'), mod.icono, mod.nombre); $('#v-prep-regla').textContent = mod.regla;
+  }
   if (v === 'cuenta') pintarCuenta();
   if (v === 'palabra') {
     const w = pv.palabra, t = pub.turno, juzgada = pv.juzgada === w.id;
-    $('#p-texto').textContent = w.texto;
+    const mod = MODALIDADES[pv.turno.modalidad] ?? MODALIDADES.gestos, rebote = t.fase === 'rebote', unaPalabra = pv.turno.modo === 'palabra';
+    $('#p-emoji').textContent = w.emoji ?? ''; $('#p-emoji').hidden = !w.emoji;
+    $('#p-palabra').textContent = w.texto;
     $('#p-texto').classList.toggle('enviada', juzgada);
+    $('#p-regla').textContent = mod.regla;
+    $('#p-salto').textContent = unaPalabra || rebote ? 'Rendirse' : 'Saltar';
     $('#p-nivel').textContent = NIVEL[w.dificultad] ?? w.dificultad;
     const seg = pv.seg ?? relojPub ?? t.restante;
     conIcono($('#p-reloj'), pv.pausa ? 'pause' : 'timer', String(Math.max(0, Math.ceil(seg))));
     $('#p-reloj').classList.toggle('urgente', seg <= 5);
-    $('#p-nota').textContent = pv.pausa ? 'En pausa: el anfitrión detuvo el reloj.' : juzgada ? 'Enviado… esperando la siguiente palabra.' : '';
+    $('#p-nota').textContent = pv.pausa ? 'En pausa: el anfitrión detuvo el reloj.' : juzgada ? (unaPalabra || rebote ? 'Enviado…' : 'Enviado… esperando la siguiente palabra.') : rebote ? `¡Rebote! ${t.rebote?.equipoNombre ?? 'El otro equipo'} intenta robar la palabra: sigue actuando.` : '';
     $('#p-acierto').disabled = $('#p-salto').disabled = juzgada || pv.pausa;
   }
   if (v === 'fin') {
     const r = pv.fin ?? pub.resumen;
     $('#f-titulo').textContent = r ? `¡Terminó tu turno! Sumaron ${plural(r.puntos, 'punto', 'puntos')}` : '¡Terminó tu turno!';
-    $('#f-detalle').textContent = r ? `${plural(r.aciertos, 'acierto', 'aciertos')} · ${plural(r.saltadas, 'saltada', 'saltadas')} · ${plural(r.perdidas, 'perdida', 'perdidas')}` : '';
+    $('#f-detalle').textContent = r ? detalleResumen(r) : '';
     pintarPalabras($('#f-lista'), r?.palabras ?? [], { vacio: 'No hubo palabras en este turno.' });
   }
 }
@@ -230,7 +238,7 @@ if (sala) {
   } catch { $('#e-conexion').textContent = 'No se pudo conectar con el Game Center.'; }
   canal?.alEstado(e => { $('#e-conexion').textContent = e === 'error' ? 'Sin conexión con el servidor. Reintentando…' : ''; });
   canal?.alRecibir(m => {
-    if (m?.t === 'estado') { pub = m.g; pubUi = m.ui ?? {}; aplicarApariencia(pubUi); if (pub.turno?.fase !== 'actuando') { relojPub = null; } actualizar(); }
+    if (m?.t === 'estado') { pub = m.g; pubUi = m.ui ?? {}; aplicarApariencia(pubUi); if (pub.turno?.fase !== 'actuando' && pub.turno?.fase !== 'rebote') { relojPub = null; } actualizar(); }
     else if (m?.t === 'reloj') { relojPub = m.seg; pausaPub = !!m.pausa; if (pantalla() === 'turno') pintarTurno(); else if (pantalla() === 'espera') pintarEspera(); }
     else if (m?.t === 'confetti' && pub?.fase === 'final' && !confettiHecho) { confettiHecho = true; confetti($('#confetti')); }
   });

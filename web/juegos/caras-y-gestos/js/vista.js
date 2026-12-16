@@ -1,6 +1,6 @@
 // Pintado compartido por el anfitrión, la pantalla pública y el celular. Solo lee datos; nada de lo que se pinta aquí puede revelar la palabra en juego.
 import { icono } from '../../../shared/gc.js';
-import { ordenMiembros } from './engine.js';
+import { ordenMiembros, turnosTotales } from './engine.js';
 
 // Barra de pasos: [clave de pasoActual, ícono, texto]. En celular solo el paso actual muestra el texto (ver juego.css).
 export const PASOS = [['registro', 'users', 'Registro'], ['turno', 'hand-waving', 'Turno'], ['resumen', 'flag-checkered', 'Resumen'], ['final', 'trophy', 'Final']];
@@ -35,8 +35,16 @@ export const motorPublico = gp => ({
   },
 });
 
+// "Ronda 2 de 3 · Turno 3 de 6" (por rondas) o "Ronda 2 · Meta 20 puntos · Turno 3" (por puntos); el desempate lo avisa.
+export function textoRonda(g) {
+  const total = turnosTotales(g), puntos = g.config.finPor === 'puntos';
+  return `${g.desempate ? 'Desempate · ' : ''}Ronda ${g.ronda}${puntos ? '' : ` de ${g.config.rondas}`}${puntos ? ` · Meta ${g.config.meta} puntos` : ''} · Turno ${g.turnoNum}${total ? ` de ${total}` : ''}`;
+}
 export const etiquetaActor = (actor, equipo) => (actor ? `${actor} (${equipo})` : equipo);
 export const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+// Línea de detalle de un resumen de turno: "2 aciertos · 1 saltada · 0 perdidas" (+ lo robado en el rebote).
+export const detalleResumen = r => [plural(r.aciertos, 'acierto', 'aciertos'), plural(r.saltadas, 'saltada', 'saltadas'), plural(r.perdidas, 'perdida', 'perdidas')]
+  .join(' · ') + (r.robo ? ` · ${r.roboEquipoNombre} robó ${plural(r.robo, 'punto', 'puntos')}` : '');
 
 // Integrantes de cada equipo, solo lectura (el capitán va primero y lleva estrella).
 export function pintarRoster(el, equipos) {
@@ -76,14 +84,16 @@ export function pintarMarcador(el, equipos, activo = null) {
 }
 
 // Lista de palabras de un turno: acertadas en dorado con sus puntos, saltadas y perdidas en gris.
-const ETIQUETA = { acertada: 'Acertada', saltada: 'Saltada', perdida: 'Se acabó el tiempo' };
+const ETIQUETA = { acertada: 'Acertada', robada: 'Robada en el rebote', saltada: 'Saltada', perdida: 'Se acabó el tiempo' };
+// Palabra con su emoji cuando es una cara.
+export const textoPalabra = p => (p.emoji ? `${p.emoji} ${p.texto}` : p.texto);
 export function pintarPalabras(el, palabras, { vacio = '' } = {}) {
   el.replaceChildren(...palabras.map(p => {
     const li = document.createElement('li');
     li.className = 'pal ' + p.estado; li.title = ETIQUETA[p.estado] ?? '';
-    const t = document.createElement('span'); t.className = 'pal-txt'; t.textContent = p.texto;
+    const t = document.createElement('span'); t.className = 'pal-txt'; t.textContent = textoPalabra(p);
     li.append(t);
-    if (p.estado === 'acertada') li.append(Object.assign(document.createElement('b'), { className: 'pal-pts', textContent: `+${p.puntos}` }));
+    if (p.estado === 'acertada' || p.estado === 'robada') li.append(Object.assign(document.createElement('b'), { className: 'pal-pts', textContent: `+${p.puntos}` }));
     return li;
   }));
   if (!palabras.length && vacio) el.append(Object.assign(document.createElement('li'), { className: 'pal vacia', textContent: vacio }));

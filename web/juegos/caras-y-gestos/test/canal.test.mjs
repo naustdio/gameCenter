@@ -123,3 +123,12 @@ test('E3 mensajes privados: modalidad y modo del turno, emoji en la palabra y re
 test('E3 validarJuicio sigue sirviendo en rebote (misma palabra, mismo turno)', () => {
   assert.equal(validarJuicio({ t: 'juicio', turnoId: 't1', palabraId: 'a', accion: 'acertada' }, 't1', 'a'), 'acertada');
 });
+
+test('E3 la pública avisa si el turno cerrado es el último (por rondas y por puntos)', () => {
+  const g = nuevaE3({ rondas: 1 });
+  assert.equal(instantaneaPublica(g).g.ultimo, false);
+  empezarTurno(g, P('a', 'x')); cerrarTurno(g); siguienteTurno(g); empezarTurno(g, P('b', 'y')); cerrarTurno(g);
+  assert.equal(instantaneaPublica(g).g.ultimo, true);
+  const p = nuevaE3({ finPor: 'puntos', meta: 5 });
+  empezarTurno(p, P('a', 'x')); cerrarTurno(p); assert.equal(instantaneaPublica(p).g.ultimo, false);
+});

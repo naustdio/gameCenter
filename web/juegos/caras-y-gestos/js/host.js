@@ -8,14 +8,15 @@ import { confetti } from '../../../shared/confetti.js';
 import { crearCanalLocal, crearCanalRealtime, crearCanalJugador, codigoSala, esIdPrivado, LARGO_LINEA, LARGO_LOCAL } from './red.js';
 import { instantaneaPublica, mensajesPrivados as M, validarJuicio, validarListo } from './canal.js';
 import { crearDb, conIcono, icono } from '../../../shared/gc.js';
-import { pintarPasos, pintarMarcador, pintarPalabras, aplicarApariencia, etiquetaActor, plural } from './vista.js';
+import { pintarPasos, pintarMarcador, pintarPalabras, aplicarApariencia, etiquetaActor, plural, textoPalabra, detalleResumen, textoRonda } from './vista.js';
 import { cargarConfig, guardarConfig, normalizar, TEMAS } from './config.js';
 
 const $ = s => document.querySelector(s);
 const CLAVE_PARTIDA = 'cg_partida', MAX_CELULARES = 48;
-let banco = [], cola = null, g = null, config = cargarConfig();
+let banco = [], colas = null, g = null, config = cargarConfig();      // colas: { general, cara }
+const colaDe = mod => colas[E.tipoDeModalidad(mod)];
 let registroAbierto = false;           // solo mientras está abierta la pantalla de registro entran integrantes nuevos desde los celulares
-let verPalabra = false, empezando = false, avanzando = false;
+let verPalabra = false, empezando = false, avanzando = false, cierreT = null;   // cierreT: cierre diferido del turno (modo palabra y rebote)
 
 // --- Reloj del turno (uno solo). Con fecha límite: no se atrasa aunque la pestaña se frene un momento. ---
 let relojT = null, relojSeg = 0, relojFin = 0, relojPausa = false, relojTic = false;
@@ -121,7 +122,7 @@ function ir(id) {
   document.querySelectorAll('.pantalla').forEach(p => p.classList.toggle('activa', p.id === id));
   $('#barra').hidden = !['registro', 'juego', 'final'].includes(id);
   if (id !== 'registro') registroAbierto = false;
-  if (id !== 'juego') { detenerReloj(); detenerEntre(); }        // sin relojes sueltos al salir de la pantalla
+  if (id !== 'juego') { detenerReloj(); detenerEntre(); clearTimeout(cierreT); }        // sin relojes sueltos al salir de la pantalla
 }
 document.addEventListener('click', e => { const t = e.target.closest('[data-ir]'); if (t) ir(t.dataset.ir); });
 
@@ -136,8 +137,12 @@ function escribirForm(c) {
   const f = $('#form-config');
   $('#equipos').replaceChildren(...[0, 1].map(filaEquipo));
   [0, 1].forEach(i => { f['eq' + i].value = c.equipos[i].nombre; f['col' + i].value = c.equipos[i].color; });
-  for (const k of ['segundos', 'rondas', 'bonoSeg', 'entreTurnos', 'entreSeg', 'pantalla', 'volumen', 'tema', 'fuente']) f[k].value = c[k];
-  for (const k of ['modoGuiado', 'penalizaSalto', 'silencio']) f[k].checked = c[k];
+  for (const k of ['segundos', 'rondas', 'bonoSeg', 'entreTurnos', 'entreSeg', 'pantalla', 'volumen', 'tema', 'fuente', 'modo', 'finPor', 'meta', 'reboteSeg']) f[k].value = c[k];
+  for (const k of ['modoGuiado', 'penalizaSalto', 'silencio', 'rebote']) f[k].checked = c[k];
+  $('#modalidades').replaceChildren(...Object.entries(E.MODALIDADES).map(([m, d]) => checkNivel(m, d.nombre, c.modalidades.includes(m), 'modalidad-hab')));
+  f.modalidad.replaceChildren(new Option('Al azar entre las marcadas', 'azar'), ...Object.entries(E.MODALIDADES).map(([m, d]) => new Option(`Siempre: ${d.nombre}`, m)));
+  f.modalidad.value = c.modalidad;
+  sincronizarForm();
   $('#niveles').replaceChildren(...E.NIVELES.map(n => checkNivel(n, NOMBRE_NIVEL[n], c.niveles.includes(n), 'nivel')));
   $('#categorias').querySelectorAll('input').forEach(i => { i.checked = c.categorias.includes(i.value); });
 }
@@ -147,11 +152,23 @@ function leerForm() {
     equipos: [0, 1].map(i => ({ nombre: f['eq' + i].value.trim(), color: f['col' + i].value, miembros: config.equipos[i]?.miembros, capitan: config.equipos[i]?.capitan })),   // el registro sobrevive a una nueva partida
     segundos: f.segundos.value, rondas: f.rondas.value, bonoSeg: f.bonoSeg.value, penalizaSalto: f.penalizaSalto.checked, modoGuiado: f.modoGuiado.checked,
     entreTurnos: f.entreTurnos.value, entreSeg: f.entreSeg.value,
+    modo: f.modo.value, finPor: f.finPor.value, meta: f.meta.value, rebote: f.rebote.checked, reboteSeg: f.reboteSeg.value,
+    modalidades: [...document.querySelectorAll('#modalidades input:checked')].map(i => i.value), modalidad: f.modalidad.value,
     categorias: [...document.querySelectorAll('#categorias input:checked')].map(i => i.value), niveles: [...document.querySelectorAll('#niveles input:checked')].map(i => i.value),
     pantalla: f.pantalla.value, volumen: f.volumen.value, silencio: f.silencio.checked, tema: f.tema.value, fuente: f.fuente.value,
   });
 }
-$('#form-config').addEventListener('input', () => aplicarApariencia(leerForm()));
+// Muestra solo lo que aplica al modo elegido: meta o rondas, segundos del rebote, y la modalidad fija solo entre las marcadas.
+function sincronizarForm() {
+  const f = $('#form-config'), puntos = f.finPor.value === 'puntos';
+  $('#lbl-segundos').textContent = f.modo.value === 'palabra' ? 'para adivinar la palabra' : 'por turno';
+  $('#lbl-rondas').hidden = puntos; $('#lbl-meta').hidden = !puntos; $('#ayuda-fin').hidden = !puntos;
+  $('#lbl-reboteSeg').hidden = $('#ayuda-rebote').hidden = !f.rebote.checked;
+  const marcadas = [...document.querySelectorAll('#modalidades input:checked')].map(i => i.value);
+  for (const o of f.modalidad.options) o.disabled = o.value !== 'azar' && !marcadas.includes(o.value);
+  if (f.modalidad.selectedOptions[0]?.disabled) f.modalidad.value = 'azar';
+}
+$('#form-config').addEventListener('input', () => { sincronizarForm(); aplicarApariencia(leerForm()); });
 $('#btn-historial').onclick = () => { store.set('cg_jugadas', '[]'); mostrarAviso('Historial reiniciado: todas las palabras pueden volver a salir.'); };
 $('#btn-publica-config').onclick = async () => { config = leerForm(); try { await abrirCanal(); abrirPublica(); } catch { mostrarAviso('No se pudo preparar la pantalla pública en línea. ¿Está encendido el Game Center?'); } };
 $('#btn-publica').onclick = abrirPublica;
@@ -161,7 +178,7 @@ async function init() {
   for (const [k, v] of Object.entries(TEMAS)) $('select[name=tema]').add(new Option(v, k));
   try {
     banco = await cargarBanco();
-    $('#n-banco').textContent = `${banco.filter(p => p.tipo === 'general').length} palabras · ${{ supabase: 'Game Center', cache: 'copia guardada', local: 'local' }[estadoBanco.origen]}`;
+    $('#n-banco').textContent = `${banco.filter(p => p.tipo === 'general').length} palabras y ${banco.filter(p => p.tipo === 'cara').length} caras · ${{ supabase: 'Game Center', cache: 'copia guardada', local: 'local' }[estadoBanco.origen]}`;
   } catch { $('#n-banco').textContent = '0'; mostrarAviso('No se pudo cargar el banco de palabras.'); }
   const cats = [...new Set(banco.filter(p => p.tipo === 'general').map(p => p.categoria).filter(Boolean))].sort((a, b) => (estadoBanco.categorias[a] || a).localeCompare(estadoBanco.categorias[b] || b, 'es'));
   $('#categorias').replaceChildren(...cats.map(c => checkNivel(c, estadoBanco.categorias[c] || c, config.categorias.includes(c), 'categoria')));
@@ -171,18 +188,26 @@ async function init() {
   try { if (localStorage.getItem(CLAVE_PARTIDA)) $('#btn-continuar').hidden = false; } catch { /* sin storage */ }
 }
 
-function armarCola(c) { const q = crearCola(banco, c); return q.total ? q : null; }
+// Una cola por tipo de palabra; null si falta alguna que las modalidades marcadas necesitan (el texto del problema se arma en `falta`).
+function armarColas(c) {
+  const general = crearCola(banco, c), cara = crearCola(banco, c, { tipo: 'cara' });
+  if (c.modalidades.some(m => E.tipoDeModalidad(m) === 'general') && !general.total) return { falta: 'No hay palabras con esos filtros: revisa la dificultad y las categorías.' };
+  if (c.modalidades.includes('caras') && !cara.total) return { falta: 'No hay palabras de caras con esa dificultad: marca más niveles o quita «Caras y emojis».' };
+  return { colas: { general, cara } };
+}
 
 $('#form-config').addEventListener('submit', async e => {
   e.preventDefault();
   config = leerForm();
-  cola = armarCola(config);
-  if (!cola) return mostrarAviso('No hay palabras con esos filtros: revisa la dificultad y las categorías.');
+  const armadas = armarColas(config);
+  if (!armadas.colas) return mostrarAviso(armadas.falta);
+  colas = armadas.colas;
   mostrarAviso('');
   guardarConfig(config);
   try { await abrirCanal(); } catch { return mostrarAviso('No se pudo preparar la pantalla pública en línea. ¿Está encendido el Game Center?'); }
   detenerReloj(); detenerEntre(); cerrarPrivados();
-  g = E.nuevaPartida({ equipos: config.equipos, segundos: config.segundos, rondas: config.rondas, bonoSeg: config.bonoSeg, penalizaSalto: config.penalizaSalto, entreTurnos: config.entreTurnos, entreSeg: config.entreSeg, modoGuiado: config.modoGuiado });
+  const { equipos, segundos, rondas, bonoSeg, penalizaSalto, entreTurnos, entreSeg, modoGuiado, modo, finPor, meta, rebote, reboteSeg, modalidades, modalidad } = config;
+  g = E.nuevaPartida({ equipos, segundos, rondas, bonoSeg, penalizaSalto, entreTurnos, entreSeg, modoGuiado, modo, finPor, meta, rebote, reboteSeg, modalidades, modalidad });
   iniciarRegistro();
 });
 
@@ -190,16 +215,17 @@ $('#btn-continuar').onclick = async () => {
   try {
     const guardada = JSON.parse(localStorage.getItem(CLAVE_PARTIDA));
     config = normalizar(guardada.config); g = guardada.g;
-    cola = armarCola(config);
-    if (!g?.turno || g.fase !== 'turno' || !cola) throw new Error('inválida');
+    colas = armarColas(config).colas;
+    if (!g?.turno || g.fase !== 'turno' || !colas) throw new Error('inválida');
+    g.config = { ...E.nuevaPartida({}).config, ...g.config }; g.turno.modo ??= g.config.modo; g.turno.modalidad ??= 'gestos'; g.turno.rebote ??= null;      // partidas guardadas antes de las variantes
     await abrirCanal();
     for (const c of guardada.cel ?? []) { const m = g.equipos[c.equipo]?.miembros[c.indice]; if (m && esIdPrivado(c.id)) { const p = abrirPrivado(c.id); p.equipo = c.equipo; p.miembro = m; } }
   } catch { try { localStorage.removeItem(CLAVE_PARTIDA); } catch { /* sin storage */ } $('#btn-continuar').hidden = true; return; }
   prepararJuego();
   const t = g.turno;
-  if (t.fase === 'actuando') {          // el reloj queda en pausa: el anfitrión decide cuándo seguir
+  if (t.fase === 'actuando' || t.fase === 'rebote') {          // el reloj queda en pausa: el anfitrión decide cuándo seguir
     if (t.actual) t.actual.desde = Date.now();
-    if (config.modoGuiado) { arrancarReloj(t.restante); pausarReloj(); }
+    if (config.modoGuiado || t.fase === 'rebote') { arrancarReloj(t.restante); pausarReloj(); }
   }
   if (t.fase === 'resumen') iniciarEntre();
   render(); enviarPrivadoActor();
@@ -405,16 +431,24 @@ function tic() {
 }
 function pausarReloj() { if (!relojT || relojPausa) return; relojPausa = true; if (relojTic) { relojTic = false; sfx('timer', true); } difundirReloj(); }
 function reanudarReloj() { if (!relojT || !relojPausa) return; relojFin = Date.now() + relojSeg * 1000; relojPausa = false; difundirReloj(); }
+const enJuego = () => g?.fase === 'turno' && (g.turno?.fase === 'actuando' || g.turno?.fase === 'rebote');
 function alternarReloj() {
-  if (!g?.turno || g.turno.fase !== 'actuando') return;
+  if (!enJuego()) return;
   if (!relojT) { if (g.turno.restante > 0) arrancarReloj(g.turno.restante); }     // modo manual: el anfitrión inicia el reloj
   else if (relojPausa) reanudarReloj(); else pausarReloj();
   render();
 }
 // Llegó a cero. Juego guiado: se cierra solo. Modo manual: el reloj se detiene y el anfitrión cierra el turno.
 function agotado() {
-  if (!g?.turno || g.turno.fase !== 'actuando') return detenerReloj();
+  if (!g?.turno || !enJuego()) return detenerReloj();
   E.ponerRestante(g, 0); relojSeg = 0;
+  if (g.turno.fase === 'rebote') return cerrarTurno(true);                    // se acabó el rebote: nadie robó la palabra
+  if (E.abrirRebote(g)) {                                                      // el otro equipo tiene unos segundos para robar la palabra en curso
+    sfx('rebote'); enviar({ t: 'aviso', tipo: 'rebote', seg: 2 });
+    arrancarReloj(g.config.reboteSeg); verPalabra = false;
+    render(); enviarPrivadoActor();
+    return;
+  }
   if (config.modoGuiado) return cerrarTurno(true);
   if (relojT) { clearInterval(relojT); relojT = null; }
   if (relojTic) { relojTic = false; sfx('timer', true); }
@@ -429,7 +463,7 @@ async function empezar() {
   if (!g?.turno || g.turno.fase !== 'listo' || empezando) return;
   empezando = true;
   try {
-    const turnoId = g.turno.id, p = await cola.siguiente();
+    const turnoId = g.turno.id, p = await colaDe(g.turno.modalidad).siguiente();
     if (!p) return mostrarToast('No hay palabras disponibles.');
     if (g.turno?.id !== turnoId || !E.empezarTurno(g, p)) return;
     verPalabra = false;
@@ -441,13 +475,18 @@ async function empezar() {
 // Juez doble (botones del anfitrión o celular del actor): la primera acción sobre una palabra cuenta; las demás ya no la encuentran como vigente.
 async function juzgar(accion, palabraId) {
   const a = g?.turno?.actual;
-  if (!a || g.turno.fase !== 'actuando' || a.id !== String(palabraId) || relojPausa) return false;
-  const turnoId = g.turno.id;
+  if (!a || !enJuego() || a.id !== String(palabraId) || relojPausa) return false;
+  const turnoId = g.turno.id, rebote = g.turno.fase === 'rebote';
   const ok = accion === 'acertada' ? E.acertar(g, a.id, (Date.now() - a.desde) / 1000) : E.saltar(g, a.id);
   if (!ok) return false;
-  if (accion === 'acertada') sfx('correcto');
+  if (accion === 'acertada') sfx(rebote ? 'robo' : 'correcto');
+  if (E.cierreAutomatico(g)) {               // una sola palabra (o rebote): el reloj se detiene y la TV alcanza a ver el revelado antes del resumen
+    detenerReloj(); render();
+    clearTimeout(cierreT); cierreT = setTimeout(() => { if (g?.turno?.id === turnoId) cerrarTurno(false); }, 2600);
+    return true;
+  }
   render();                                  // la TV ve el resultado de inmediato; la siguiente palabra llega en cuanto se saca de la cola
-  const p = await cola.siguiente();
+  const p = await colaDe(g.turno.modalidad).siguiente();
   if (g?.turno?.id !== turnoId || g.turno.fase !== 'actuando') return true;
   if (!p) { cerrarTurno(false); return true; }
   E.siguientePalabra(g, p);
@@ -455,8 +494,8 @@ async function juzgar(accion, palabraId) {
   return true;
 }
 function cerrarTurno(porTiempo) {
-  if (!g?.turno || g.turno.fase !== 'actuando') return;
-  detenerReloj();
+  if (!enJuego()) return;
+  clearTimeout(cierreT); detenerReloj();
   E.tiempoAgotado(g); E.cerrarTurno(g);
   verPalabra = false;
   if (porTiempo) { enviar({ t: 'aviso', tipo: 'tiempo', seg: 2.5 }); sfx('incorrecto'); }
@@ -468,10 +507,12 @@ function siguiente() {
   avanzando = true;
   try {
     detenerEntre();
+    const habiaDesempate = g.desempate;
     E.siguienteTurno(g);
     if (g.fase === 'final') return terminar();
     verPalabra = false;
     render(); enviarPrivadoActor();
+    if (g.desempate && !habiaDesempate) { sfx('desempate'); enviar({ t: 'aviso', tipo: 'desempate', seg: 2.5 }); mostrarToast('¡Empate en la meta! Siguen rondas de desempate de una palabra.'); }
   } finally { avanzando = false; }
 }
 
@@ -505,8 +546,8 @@ const ETIQ_NIVEL = { facil: 'fácil', media: 'media', dificil: 'difícil' };
 
 function render() {
   if (!g?.turno) return;
-  pintarMarcador($('#familias'), g.equipos, g.turno.fase === 'resumen' ? null : g.turno.equipo);
-  $('#ronda').textContent = `Ronda ${g.ronda} de ${g.config.rondas} · Turno ${g.turnoNum} de ${E.turnosTotales(g)}`;
+  pintarMarcador($('#familias'), g.equipos, g.turno.fase === 'resumen' ? null : g.turno.fase === 'rebote' ? g.turno.rebote.equipo : g.turno.equipo);
+  $('#ronda').textContent = textoRonda(g);
   pintarTurno(); pintarCierre();
   emitir(); guardarPartida();
 }
@@ -514,27 +555,32 @@ function pintarTurno() {
   const t = g.turno, panel = $('#turno');
   panel.hidden = t.fase === 'resumen';
   if (panel.hidden) return;
-  panel.style.setProperty('--c', g.equipos[t.equipo].color);
-  const actuando = t.fase === 'actuando', a = t.actual;
-  $('#turno-quien').textContent = t.actor.nombre ? `Actúa ${t.actor.nombre} · ${g.equipos[t.equipo].nombre}` : `Actúa ${g.equipos[t.equipo].nombre}`;
+  const rebote = t.fase === 'rebote', actuando = rebote || t.fase === 'actuando', a = t.actual, mod = E.MODALIDADES[t.modalidad] ?? E.MODALIDADES.gestos;
+  const rival = rebote ? g.equipos[t.rebote.equipo] : null, unaPalabra = t.modo === 'palabra';
+  panel.style.setProperty('--c', (rival ?? g.equipos[t.equipo]).color);
+  $('#turno-quien').textContent = rebote ? `Rebote: ${rival.nombre} puede robar la palabra` : t.actor.nombre ? `Actúa ${t.actor.nombre} · ${g.equipos[t.equipo].nombre}` : `Actúa ${g.equipos[t.equipo].nombre}`;
+  conIcono($('#turno-modalidad'), mod.icono, `${mod.nombre}${unaPalabra ? ' · una palabra' : ''}`);
   const rel = $('#turno-reloj'), seg = relojT || relojPausa ? relojSeg : t.restante;
   rel.hidden = !actuando; if (actuando) { conIcono(rel, 'timer', String(seg)); rel.classList.toggle('urgente', seg <= 5); }
   let estado;
   if (!actuando) estado = tieneCelular() ? `Esperando a que ${t.actor.nombre} toque «¡Estoy listo!» en su celular. También puedes empezar tú.` : `${t.actor.nombre ? `${t.actor.nombre} no tiene celular registrado: ` : ''}la palabra la verás aquí. Cuando esté listo, toca «Empezar turno».`;
-  else if (!config.modoGuiado && !relojT) estado = t.restante > 0 ? 'Reloj detenido: tócalo para iniciarlo cuando quien actúa esté listo.' : 'Se acabó el tiempo: termina el turno.';
+  else if (!config.modoGuiado && !relojT && !rebote) estado = t.restante > 0 ? 'Reloj detenido: tócalo para iniciarlo cuando quien actúa esté listo.' : 'Se acabó el tiempo: termina el turno.';
   else if (relojPausa) estado = 'Reloj en pausa.';
+  else if (!a && E.cierreAutomatico(g)) estado = 'Listo: ahora se muestra el resultado.';
   else if (!a) estado = 'Buscando la siguiente palabra…';
+  else if (rebote) estado = `¡Rebote! ${rival.nombre} tiene ${seg} s para adivinar. ${t.actor.nombre ?? 'Quien actúa'} sigue actuando; si lo logran, toca «Acertaron».`;
   else estado = tieneCelular() ? `${t.actor.nombre} ve la palabra en su celular (${ETIQ_NIVEL[a.dificultad] ?? a.dificultad}). Califica con estos botones o desde su celular.` : `Palabra ${ETIQ_NIVEL[a.dificultad] ?? a.dificultad}. Muéstrala solo a quien actúa.`;
   $('#turno-estado').textContent = estado;
   // palabra: oculta por defecto
   const caja = $('#palabra-caja'); caja.hidden = !(actuando && a);
   if (!caja.hidden) {
-    $('#palabra').textContent = verPalabra ? a.texto : '••••••••';
+    $('#palabra').textContent = verPalabra ? textoPalabra(a) : '••••••••';
     $('#palabra').classList.toggle('oculta', !verPalabra);
     const ver = $('#btn-ver'); conIcono(ver, verPalabra ? 'eye-slash' : 'eye', verPalabra ? 'Ocultar' : 'Mostrar'); ver.setAttribute('aria-pressed', String(verPalabra));
   }
   $('#juicio').hidden = !actuando;
   $('#btn-acierto').disabled = $('#btn-salto').disabled = !(actuando && a) || relojPausa;
+  $('#btn-salto').textContent = unaPalabra || rebote ? 'Rendirse' : 'Saltar';
   $('#btn-empezar-turno').hidden = t.fase !== 'listo';
   const hayReloj = actuando && (t.restante > 0 || !!relojT);
   const br = $('#btn-reloj'); br.hidden = !hayReloj;
@@ -542,7 +588,8 @@ function pintarTurno() {
   $('#btn-terminar-turno').hidden = !actuando;
   pintarPalabras($('#turno-lista'), t.palabras, { vacio: actuando ? 'Aquí irán las palabras de este turno.' : '' });
   $('#turno-lista').hidden = !actuando && !t.palabras.length;
-  $('#turno-ayuda').textContent = actuando ? `Acertar vale 1, 2 o 3 puntos según la dificultad${g.config.bonoSeg ? ` y 1 más si se logra en ${g.config.bonoSeg} s o menos` : ''}.` : '';
+  const bono = g.config.bonoSeg ? ` y 1 más si se logra en ${g.config.bonoSeg} s o menos` : '';
+  $('#turno-ayuda').textContent = actuando ? `Acertar vale 1, 2 o 3 puntos según la dificultad${bono}.${g.config.rebote ? ' Si se acaba el tiempo, el otro equipo puede robar la palabra por la mitad de puntos.' : ''}` : '';
 }
 function pintarCierre() {
   const t = g.turno, panel = $('#cierre');
@@ -551,7 +598,7 @@ function pintarCierre() {
   const r = E.resumenTurno(g), eq = g.equipos[t.equipo], ultimo = E.esUltimoTurno(g);
   panel.style.setProperty('--c', eq.color);
   $('#cierre-texto').textContent = `${etiquetaActor(r.actor, eq.nombre)} sumó ${plural(r.puntos, 'punto', 'puntos')}`;
-  $('#cierre-detalle').textContent = `${plural(r.aciertos, 'acierto', 'aciertos')} · ${plural(r.saltadas, 'saltada', 'saltadas')} · ${plural(r.perdidas, 'perdida', 'perdidas')}`;
+  $('#cierre-detalle').textContent = detalleResumen(r);
   pintarPalabras($('#cierre-lista'), r.palabras, { vacio: 'No hubo palabras en este turno.' });
   const auto = config.entreTurnos === 'auto', que = ultimo ? 'La partida termina' : 'Siguiente turno';
   $('#cierre-cuenta').textContent = !auto ? `Cuando estén listos pulsa «${ultimo ? 'Ver resultado' : 'Siguiente turno'}».` : entrePausa ? `${que}: en pausa (faltan ${entreSeg} s)` : entreActiva() ? `${que} en ${entreSeg} s` : '';
@@ -568,7 +615,7 @@ $('#btn-reloj').onclick = alternarReloj;
 $('#btn-terminar-turno').onclick = () => cerrarTurno(false);
 $('#btn-fin').onclick = () => {
   if (!confirm('¿Terminar la partida ahora?')) return;
-  if (g?.turno?.fase === 'actuando') cerrarTurno(false);
+  if (enJuego()) cerrarTurno(false);
   detenerEntre();
   g.fase = 'final';
   terminar();

@@ -45,7 +45,7 @@
 .palabras[hidden] { display:none; }
 .pal { display:inline-flex; align-items:center; gap:8px; min-height:34px; padding:3px 14px; border-radius:999px; border:2px solid #fff3; background:#ffffff14; font-size:1rem; line-height:1.2; max-width:100%; }
 .pal-txt { min-width:0; overflow-wrap:anywhere; }
-.pal.acertada { background:linear-gradient(#ffe27a,#f4c430); border-color:var(--dorado); color:#111; font-weight:700; }
+.pal.acertada, .pal.robada { background:linear-gradient(#ffe27a,#f4c430); border-color:var(--dorado); color:#111; font-weight:700; }
 .pal.saltada, .pal.perdida { color:#fff9; text-decoration:line-through; text-decoration-color:#fff5; }
 .pal-pts { background:#111; color:var(--dorado); border-radius:999px; padding:0 8px; font-size:.9em; }
 .pal.vacia { border-style:dashed; color:#fffb; text-decoration:none; }
@@ -57,6 +57,8 @@
 .turno-panel, .cierre-panel { max-width:none; border-color:var(--c,var(--dorado)); }
 .turno-cab { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
 .turno-datos { display:grid; gap:6px; min-width:0; flex:1 1 260px; }
+.turno-datos .pildora { justify-self:start; max-width:100%; }
+label[hidden], small[hidden] { display:none; }
 .turno-panel h3 { margin:0; font-size:1.45rem; overflow-wrap:anywhere; }
 .turno-panel p { margin:0; color:#fffd; line-height:1.35; overflow-wrap:anywhere; }
 .palabra-caja { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:14px; align-items:center; background:#0009; border:2px dashed #ffffff40; border-radius:12px; padding:14px 18px; }
@@ -148,13 +150,13 @@ body.vista-publica { overflow:hidden; display:flex; flex-direction:column; heigh
 /* Revelado de la palabra */
 .revela { flex:1 1 0; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(6px,1.4vh,16px); text-align:center; background:#0009; border:3px solid #fff4; border-radius:16px; padding:clamp(8px,1.8vh,22px) clamp(16px,3vw,36px); overflow:hidden; }
 .revela[hidden] { display:none; }
-.revela[data-estado=acertada] { border-color:var(--dorado); background:linear-gradient(#f4c43033,#0009); box-shadow:0 0 28px #f4c43055; }
+.revela[data-estado=acertada], .revela[data-estado=robada] { border-color:var(--dorado); background:linear-gradient(#f4c43033,#0009); box-shadow:0 0 28px #f4c43055; }
 .revela[data-estado=saltada], .revela[data-estado=perdida] { border-color:#fff5; color:#fffb; }
 .rev-tag { padding:2px 18px; border-radius:999px; background:#ffffff22; font-size:clamp(.9rem,2.6vh,1.4rem); line-height:1.3; }
-.revela[data-estado=acertada] .rev-tag { background:var(--dorado); color:#111; font-weight:700; }
+.revela[data-estado=acertada] .rev-tag, .revela[data-estado=robada] .rev-tag { background:var(--dorado); color:#111; font-weight:700; }
 .rev-fila { display:flex; align-items:center; justify-content:center; gap:clamp(12px,2vw,28px); max-width:100%; min-height:0; }
 .rev-texto { font-size:clamp(1.8rem,min(10vh,12vw),6rem); line-height:1.05; overflow-wrap:anywhere; min-width:0; }
-.revela[data-estado=acertada] .rev-texto { color:var(--dorado); }
+.revela[data-estado=acertada] .rev-texto, .revela[data-estado=robada] .rev-texto { color:var(--dorado); }
 .revela[data-estado=saltada] .rev-texto, .revela[data-estado=perdida] .rev-texto { text-decoration:line-through; text-decoration-color:#fff6; }
 .revela[data-estado=espera] .rev-texto { color:#fffb; letter-spacing:.2em; }
 .rev-pts { flex:none; background:var(--dorado); color:#111; font-weight:900; border-radius:999px; padding:0 clamp(12px,1.6vw,22px); font-size:clamp(1.4rem,6vh,3.4rem); line-height:1.25; }
@@ -226,6 +228,9 @@ body.vista-jugador { -webkit-user-select:none; user-select:none; touch-action:ma
 .p-cab .reloj { font-size:1.6rem; }
 .p-texto { width:100%; font-size:clamp(2.4rem,14vw,4.6rem); font-weight:900; line-height:1.08; color:var(--dorado); overflow-wrap:anywhere; background:#0009; border:3px solid var(--c,var(--dorado)); border-radius:18px; padding:28px 14px; }
 .p-texto.enviada { opacity:.45; }
+.p-emoji { display:block; font-size:1.4em; line-height:1.2; margin-bottom:6px; }
+.p-emoji[hidden] { display:none; }
+#v-prep-mod { font-size:1.15rem; }
 .p-nota { margin:0; min-height:1.4em; color:#fffd; }
 .p-botones { display:grid; grid-template-columns:1fr 1fr; gap:14px; width:100%; }
 .p-botones .btn { min-height:76px; font-size:1.4rem; border-radius:14px; color:#fff; }

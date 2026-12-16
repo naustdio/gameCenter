@@ -1,6 +1,6 @@
 // Lo que viaja por la sala: instantánea pública (TV y celulares) y mensajes privados anfitrión <-> actor.
 // Regla de oro: la palabra en juego (`g.turno.actual`) NUNCA sale en la instantánea pública.
-import { resumenTurno, ganador, turnosTotales } from './engine.js';
+import { resumenTurno, ganador, turnosTotales, esUltimoTurno } from './engine.js';
 
 const equipoPublico = e => ({ nombre: e.nombre, color: e.color, puntos: e.puntos, miembros: (e.miembros ?? []).map(m => ({ nombre: m.nombre })), capitan: e.capitan ?? 0 });
 
@@ -23,7 +23,7 @@ export function instantaneaPublica(g, ui = {}) {
   const gan = g.fase === 'final' ? ganador(g) : null;
   return {
     g: {
-      fase: g.fase, ronda: g.ronda, rondasMax: g.config.rondas, turnoNum: g.turnoNum, turnosTotal: turnosTotales(g),
+      fase: g.fase, ultimo: esUltimoTurno(g), ronda: g.ronda, rondasMax: g.config.rondas, turnoNum: g.turnoNum, turnosTotal: turnosTotales(g),
       entreTurnos: g.config.entreTurnos, entreSeg: g.config.entreSeg, modoGuiado: g.config.modoGuiado,
       modo: g.config.modo, finPor: g.config.finPor, meta: g.config.meta, rebote: g.config.rebote, reboteSeg: g.config.reboteSeg, bonoSeg: g.config.bonoSeg, desempate: !!g.desempate,
       equipos: g.equipos.map(equipoPublico),

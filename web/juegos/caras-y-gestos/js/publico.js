@@ -1,8 +1,8 @@
 // Pantalla pública (TV): recibe del anfitrión la instantánea pública y avisos de reloj, sonido y confeti. Nunca recibe la palabra en juego.
 import { crearCanalLocal, crearCanalRealtime, esSalaEnLinea, limpiarSala } from './red.js';
 import { crearDb, conIcono } from '../../../shared/gc.js';
-import { pintarPasos, pintarMarcador, pintarPalabras, pintarRoster, aplicarApariencia, motorPublico, etiquetaActor, plural, ajustarLista, claseLargo } from './vista.js';
-import { pasoActual, queSigue, resumenTurno } from './engine.js';
+import { pintarPasos, pintarMarcador, pintarPalabras, pintarRoster, aplicarApariencia, motorPublico, etiquetaActor, plural, ajustarLista, claseLargo, textoPalabra, detalleResumen, textoRonda } from './vista.js';
+import { pasoActual, queSigue, MODALIDADES } from './engine.js';
 import { configurarAudio, sonar, detener, prepararAudio } from './audio.js';
 import { confetti } from '../../../shared/confetti.js';
 
@@ -44,19 +44,21 @@ canal?.alRecibir(m => {
   else if (m.t === 'confetti') confetti($('#confetti'));
   else if (m.t === 'reloj') { relojSeg = m.seg ?? null; relojPausa = !!m.pausa; pintarReloj(); pintarBarra(); }
   else if (m.t === 'entre') { entre = m.seg == null ? null : { seg: m.seg, pausa: !!m.pausa }; pintarCuenta(); pintarBarra(); }
-  else if (m.t === 'aviso') mostrarAviso(m.seg);
+  else if (m.t === 'aviso') mostrarAviso(m.seg, m.tipo);
 });
 
 let avisoT, idTurnoAviso = null;
-function mostrarAviso(seg = 2.5) {
+const TEXTO_AVISO = { tiempo: '¡TIEMPO!', rebote: '¡REBOTE!', desempate: '¡DESEMPATE!' };
+function mostrarAviso(seg = 2.5, tipo = 'tiempo') {
   const a = $('#aviso');
+  a.querySelector('.aviso-txt').textContent = TEXTO_AVISO[tipo] ?? TEXTO_AVISO.tiempo;
   a.hidden = false; a.classList.remove('sale');
   clearTimeout(avisoT);
   avisoT = setTimeout(() => { a.classList.add('sale'); avisoT = setTimeout(() => { a.hidden = true; }, 400); }, seg * 1000);
 }
 
 function pintarReloj() {
-  const r = $('#reloj'), t = estado?.turno, visible = t?.fase === 'actuando';
+  const r = $('#reloj'), t = estado?.turno, visible = t?.fase === 'actuando' || t?.fase === 'rebote';
   const seg = relojSeg ?? t?.restante;
   r.hidden = !visible || seg == null;
   if (r.hidden) return;
@@ -66,7 +68,7 @@ function pintarReloj() {
 function pintarCuenta() {
   const c = $('#cierre-pub .cierre-cuenta'), g = estado;
   if (!g?.resumen) return;
-  const ultimo = g.turnoNum >= g.turnosTotal;
+  const ultimo = !!g.ultimo;
   const texto = g.entreTurnos !== 'auto' || !entre ? '' : `${ultimo ? 'La partida termina' : 'Siguiente turno'} ${entre.pausa ? `en pausa (${entre.seg} s)` : `en ${entre.seg} s`}`;
   c.textContent = texto; c.hidden = !texto;
 }
@@ -76,22 +78,23 @@ function pintarRevela(g) {
   const t = g.turno, el = $('#revela');
   if (vistas.turno !== t.id) vistas = { turno: t.id, n: 0 };
   const nuevas = t.palabras.length > vistas.n;
-  const ultima = t.palabras.at(-1);
+  const ultima = t.palabras.at(-1), mod = MODALIDADES[t.modalidad]?.nombre ?? '';
   const tag = $('#rev-tag'), texto = $('#rev-texto'), pts = $('#rev-pts');
-  el.dataset.estado = ultima ? ultima.estado : 'espera';
+  const enRebote = t.fase === 'rebote', sinResolver = enRebote && t.hayPalabra;
+  el.dataset.estado = ultima && !sinResolver ? ultima.estado : 'espera';
   if (t.fase === 'listo') {
     el.dataset.estado = 'espera';
-    tag.textContent = t.actor ? `${t.actor} se prepara` : 'Se prepara el equipo';
+    tag.textContent = `${t.actor ? `${t.actor} se prepara` : 'Se prepara el equipo'} · ${mod}`;
     texto.textContent = '¿Listos?'; pts.hidden = true;
-  } else if (!ultima) {
-    tag.textContent = '¡Adivinen la palabra!';
+  } else if (sinResolver || !ultima) {
+    tag.textContent = enRebote ? `¡Rebote! ${t.rebote.equipoNombre}, ¡roben la palabra!` : t.modo === 'palabra' ? '¡Adivinen la palabra!' : '¡Adivinen la palabra!';
     texto.textContent = '• • •'; pts.hidden = true;
   } else {
-    tag.textContent = { acertada: ultima.bono ? '¡Correcto y rapidísimo!' : '¡Correcto!', saltada: 'Saltada', perdida: 'Se acabó el tiempo' }[ultima.estado];
-    texto.textContent = ultima.texto;
-    pts.hidden = ultima.estado !== 'acertada'; pts.textContent = `+${ultima.puntos}`;
+    tag.textContent = { acertada: ultima.bono ? '¡Correcto y rapidísimo!' : '¡Correcto!', robada: `¡Robada por ${t.rebote?.equipoNombre ?? 'el otro equipo'}!`, saltada: t.modo === 'palabra' ? 'Se rindieron' : 'Saltada', perdida: 'Se acabó el tiempo' }[ultima.estado];
+    texto.textContent = textoPalabra(ultima);
+    pts.hidden = !['acertada', 'robada'].includes(ultima.estado); pts.textContent = `+${ultima.puntos}`;
   }
-  texto.className = 'rev-texto ' + (ultima && t.fase !== 'listo' ? claseLargo(ultima.texto) : '');
+  texto.className = 'rev-texto ' + (ultima && !sinResolver && t.fase !== 'listo' ? claseLargo(texto.textContent) : '');
   if (nuevas && ultima) { el.classList.remove('nuevo'); void el.offsetWidth; el.classList.add('nuevo'); }
   vistas.n = t.palabras.length;
   // las palabras ya juzgadas (menos la última, que está en grande)
@@ -102,15 +105,18 @@ function pintarRevela(g) {
 
 function pintarJuego(g) {
   const t = g.turno, resumen = t.fase === 'resumen';
-  pintarMarcador($('#familias'), g.equipos, resumen ? null : t.equipo);
-  $('#ronda').textContent = `Ronda ${g.ronda} de ${g.rondasMax} · Turno ${g.turnoNum} de ${g.turnosTotal}`;
-  $('#aciertos').textContent = `${plural(t.aciertos, 'acierto', 'aciertos')} · ${plural(t.puntosTurno, 'punto', 'puntos')}`;
-  const card = $('#turno-card'), eq = g.equipos[t.equipo];
+  const rebote = t.fase === 'rebote', eq = g.equipos[t.equipo], rival = rebote ? g.equipos[t.rebote.equipo] : null;
+  pintarMarcador($('#familias'), g.equipos, resumen ? null : (rival ? t.rebote.equipo : t.equipo));
+  $('#ronda').textContent = textoRonda(motorPublico(g));
+  const mod = MODALIDADES[t.modalidad] ?? MODALIDADES.gestos;
+  conIcono($('#modalidad'), mod.icono, mod.nombre);
+  $('#aciertos').textContent = t.modo === 'palabra' ? plural(t.puntosTurno, 'punto', 'puntos') : `${plural(t.aciertos, 'acierto', 'aciertos')} · ${plural(t.puntosTurno, 'punto', 'puntos')}`;
+  const card = $('#turno-card');
   card.hidden = resumen; $('#revela').hidden = resumen;
-  card.style.setProperty('--c', eq.color);
-  $('#t-tag').textContent = t.fase === 'listo' ? 'Se prepara' : 'Actúa ahora';
-  $('#t-actor').textContent = t.actor ?? eq.nombre;
-  $('#t-equipo').textContent = t.actor ? eq.nombre : '';
+  card.style.setProperty('--c', (rival ?? eq).color);
+  $('#t-tag').textContent = t.fase === 'listo' ? 'Se prepara' : rebote ? 'Rebote' : 'Actúa ahora';
+  $('#t-actor').textContent = rebote ? rival.nombre : t.actor ?? eq.nombre;
+  $('#t-equipo').textContent = rebote ? `Roba la palabra · actúa ${t.actor ?? eq.nombre}` : t.actor ? eq.nombre : '';
   if (!resumen) pintarRevela(g);
   pintarReloj();
   const b = $('#cierre-pub');
@@ -119,7 +125,7 @@ function pintarJuego(g) {
     const r = g.resumen;
     b.style.setProperty('--c', eq.color);
     b.querySelector('.cierre-texto').textContent = `${etiquetaActor(r.actor, eq.nombre)} sumó ${plural(r.puntos, 'punto', 'puntos')}`;
-    b.querySelector('.cierre-detalle').textContent = `${plural(r.aciertos, 'acierto', 'aciertos')} · ${plural(r.saltadas, 'saltada', 'saltadas')} · ${plural(r.perdidas, 'perdida', 'perdidas')}`;
+    b.querySelector('.cierre-detalle').textContent = detalleResumen(r);
     pintarPalabras(b.querySelector('.palabras'), r.palabras, { vacio: 'No hubo palabras en este turno.' });
     ajustarLista(b.querySelector('.palabras'));
     pintarCuenta();
@@ -148,7 +154,7 @@ function pintarEspera(g, registro) {
 function pintar(g, nuevaUi) {
   ui = nuevaUi ?? {};
   estado = g; entre = ui.entre ?? null;
-  if (g.turno?.fase !== 'actuando') { relojSeg = null; relojPausa = false; } else relojPausa = !!ui.pausa;
+  if (g.turno?.fase !== 'actuando' && g.turno?.fase !== 'rebote') { relojSeg = null; relojPausa = false; } else relojPausa = !!ui.pausa;
   if (g.turno?.id !== idTurnoAviso) { idTurnoAviso = g.turno?.id; clearTimeout(avisoT); $('#aviso').hidden = true; }      // el ¡TIEMPO! de un turno no tapa el siguiente
   pintarBarra();
   aplicarApariencia(ui, true);

@@ -37,18 +37,40 @@
       <label class="check"><input type="checkbox" name="modoGuiado"> Juego guiado: el reloj corre solo y el turno se cierra al llegar a cero</label>
       <small>El reloj arranca cuando quien actúa toca «¡Estoy listo!» en su celular (o tú tocas «Empezar turno»). Si lo apagas, tú manejas el reloj con sus botones.</small>
       <div class="fila">
-        <label>Segundos por turno<input name="segundos" type="number" min="5" max="180"></label>
-        <label>Rondas (cada ronda = un turno por equipo)<input name="rondas" type="number" min="1" max="10"></label>
+        <label>Cómo se juega cada turno
+          <select name="modo"><option value="tiempo">Varias palabras en el tiempo del turno</option><option value="palabra">Una sola palabra por turno</option></select>
+        </label>
+        <label>Segundos <span id="lbl-segundos">por turno</span><input name="segundos" type="number" min="5" max="180"></label>
       </div>
+      <div class="fila">
+        <label>La partida termina
+          <select name="finPor"><option value="rondas">Después de cierto número de rondas</option><option value="puntos">Cuando un equipo llega a la meta</option></select>
+        </label>
+        <label id="lbl-rondas">Rondas (cada ronda = un turno por equipo)<input name="rondas" type="number" min="1" max="10"></label>
+        <label id="lbl-meta" hidden>Meta de puntos<input name="meta" type="number" min="5" max="200"></label>
+      </div>
+      <small id="ayuda-fin" hidden>Se juega por rondas completas: si al cerrar una ronda un equipo llegó a la meta y va ganando, gana. Si empatan arriba, hay rondas de desempate de una sola palabra por equipo.</small>
       <div class="fila">
         <label>Segundos para ganar el bono de rapidez<input name="bonoSeg" type="number" min="0" max="60"></label>
         <label class="check"><input type="checkbox" name="penalizaSalto"> Saltar una palabra resta 1 punto</label>
       </div>
       <small>Cada palabra vale 1, 2 o 3 puntos según su dificultad, y 1 más si se acierta en menos de esos segundos (0 = sin bono).</small>
       <div class="fila">
+        <label class="check"><input type="checkbox" name="rebote"> Rebote: si se acaba el tiempo con una palabra en curso, el otro equipo puede robarla</label>
+        <label id="lbl-reboteSeg">Segundos del rebote<input name="reboteSeg" type="number" min="3" max="30"></label>
+      </div>
+      <small id="ayuda-rebote" hidden>Robar la palabra vale la mitad de sus puntos (redondeado hacia arriba) y no lleva bono.</small>
+      <div class="fila">
         <label>Siguiente turno<select name="entreTurnos"><option value="auto">Empieza solo</option><option value="manual">Con tu botón</option></select></label>
         <label>Segundos del resumen<input name="entreSeg" type="number" min="0" max="30"></label>
       </div>
+    </details>
+    <details open><summary>Modalidades</summary>
+      <fieldset><legend>Formas de actuar que pueden tocar</legend><div id="modalidades" class="cats"></div></fieldset>
+      <label>¿Cuál toca en cada turno?
+        <select name="modalidad"></select>
+      </label>
+      <small>Cada turno se asigna al azar entre las marcadas, o puedes fijar una. Se la mostramos a quien actúa y a la pantalla pública. «Caras y emojis» usa palabras de expresiones con su emoji.</small>
     </details>
     <details open><summary>Palabras</summary>
       <p class="aviso-banco">Banco del Game Center: <b id="n-banco">…</b></p>
@@ -116,6 +138,7 @@
     <div class="turno-cab">
       <div class="turno-datos">
         <h3 id="turno-quien"></h3>
+        <span id="turno-modalidad" class="pildora"></span>
         <p id="turno-estado"></p>
       </div>
       <div id="turno-reloj" class="reloj en-linea"></div>
