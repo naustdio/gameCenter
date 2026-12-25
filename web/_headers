@@ -1,0 +1,8 @@
+# Cloudflare Pages: cabeceras para todo el sitio.
+# Sin caché larga: los módulos JS no llevan huella en el nombre, así los cambios se ven al recargar (el navegador revalida y recibe 304 si no cambió).
+/*
+  Cache-Control: no-cache
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

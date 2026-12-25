@@ -1,0 +1,19 @@
+# Mantiene activo el proyecto gratis de Supabase (se pausa tras una semana sin actividad).
+# Variables del repositorio (Settings → Secrets and variables → Actions → Variables): SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY.
+# La clave publicable es pública por diseño; aquí nunca va la service_role.
+name: keepalive
+on:
+  schedule:
+    - cron: '17 9 * * 1,4'    # lunes y jueves
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Petición ligera a la API
+        env:
+          URL: ${{ vars.SUPABASE_URL }}
+          KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "Faltan las variables SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY"; exit 1; fi
+          curl -fsS "$URL/rest/v1/juegos?select=slug&limit=1" -H "apikey: $KEY" -H "Accept-Profile: game_center"

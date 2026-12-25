@@ -3,7 +3,9 @@ import { ENV } from '../shared/env.js';
 const $ = s => document.querySelector(s);
 // Si el Game Center no responde, el catálogo sigue mostrando los juegos conocidos.
 const RESPALDO = [{ slug: 'cien-mexicanos', nombre: '100 Mexicanos Dijeron', descripcion: 'El concurso familiar de encuestas: dos familias, cinco respuestas, tres strikes.',
-  ruta: 'juegos/cien-mexicanos/', imagen: 'juegos/cien-mexicanos/img/logo-100.png' }];
+  ruta: 'juegos/cien-mexicanos/', imagen: 'juegos/cien-mexicanos/img/logo-100.png' },
+  { slug: 'caras-y-gestos', nombre: 'Caras y Gestos', descripcion: 'Mímica para toda la familia: un actor representa la palabra sin hablar y su equipo adivina. Cada quien juega desde su celular.',
+    ruta: 'juegos/caras-y-gestos/', imagen: null }];
 
 async function cargarJuegos() {
   if (!ENV.key) return RESPALDO;

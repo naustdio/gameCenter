@@ -85,3 +85,6 @@ Las migraciones de `supabase/migrations/` son portables: se aplican con `supabas
     docker exec supabase_db_game-center psql -U postgres -q -c "create extension if not exists pgtap with schema extensions"
     docker exec -i supabase_db_game-center psql -U postgres -X -q -t -A -c "set search_path to public, extensions" -f - < supabase/tests/database/<archivo>.test.sql
 (`supabase test db` falla con este entorno de Docker; por eso se ejecutan directo con psql.)
+
+## Publicar en internet (gratis)
+Ver `docs/DESPLIEGUE.md` (Cloudflare Pages + Supabase en la nube).
