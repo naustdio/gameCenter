@@ -5,6 +5,7 @@ Plataforma que reúne todos los juegos: **un solo sitio** (`web/`), **una sola i
 | Juego | Carpeta | Esquema |
 |---|---|---|
 | 100 Mexicanos Dijeron | `web/juegos/cien-mexicanos/` | `cien_mexicanos` |
+| Caras y Gestos (jugable: registro, turnos con la palabra en el celular de quien actúa, TV y final; variantes: modo palabra, fin por puntos con desempate, rebote y modalidades) | `web/juegos/caras-y-gestos/` | `caras_y_gestos` |
 
 ## Estructura
     web/
@@ -12,6 +13,11 @@ Plataforma que reúne todos los juegos: **un solo sitio** (`web/`), **una sola i
       admin/                administración común: pestañas Juegos e IA (proveedores y buscador)
       shared/               gc.css (estilos azul y dorado), admin.css, env.js (conexión), gc.js (utilidades y acceso)
       juegos/<juego>/       cada juego con sus páginas, js, css, img y mp3
+
+Piezas compartidas (`web/shared/`, módulos ES que cada juego importa; 100 Mexicanos las reexporta desde `js/`):
+- `sala.js`: código de sala, canal local (BroadcastChannel) y en línea (Realtime) con presencia por rol, prefijo por juego (`mx`, `cg`) y canal privado por jugador (`crearCanalPrivado`, `idPrivado`).
+- `audio.js` (`crearAudio` con el mapa de sonidos del juego), `confetti.js`, `cola.js` (`barajar`, `ColaPreguntas` con campo clave configurable) y `almacen.js` (`store` sobre localStorage).
+- Pruebas: `node --test web/shared/test/*.test.mjs`.
     supabase/               migraciones, pruebas pgTAP y la función Edge `ia`
 
 ## Ver el sitio
@@ -21,7 +27,7 @@ Plataforma que reúne todos los juegos: **un solo sitio** (`web/`), **una sola i
 
 ## Pruebas
 - Lógica del juego: `cd web/juegos/cien-mexicanos && node --test test/engine.test.mjs`
-- Lógica de la IA: `node --test test/ia.test.mjs`
+- Lógica de la IA (100 Mexicanos y Caras y Gestos): `node --test test/ia.test.mjs`
 - Seguridad de la base (pgTAP): ver "Pruebas de la base" abajo.
 - Diseño: `web/test/e2e/auditoria-diseno.mjs <URL> <carpeta>` recorre todas las pantallas en escritorio y celular, mide encimados, desbordes y espacios apretados y guarda capturas (debe dar 0 hallazgos).
 - Navegador real (Playwright): `web/test/e2e/gamecenter.mjs` (catálogo, acceso por enlace, administración), `web/juegos/cien-mexicanos/test/e2e/partida.mjs` (partida completa) y `.../sala-linea.mjs` (anfitrión y TV en navegadores aislados).
@@ -56,7 +62,10 @@ Se configura desde `web/admin/` → pestaña **IA** (solo administrador); cada j
 - Buscador web opcional (Tavily o Brave) independiente del proveedor: sus resultados se entregan a la IA como FUENTES y el servidor rechaza cualquier pregunta que cite otra cosa.
 - Reglas de generación por juego, editables y versionadas (`game_center.ia_reglas`); el servidor además valida el formato (5 respuestas distintas, puntos ordenados, suma 85-100) y hace una pasada de verificación.
 - Todo lo generado entra como **pendiente** (`origen = 'ia'`) hasta que el administrador lo apruebe. Límite diario: `IA_LIMITE_DIARIO` (50 preguntas por juego).
-- Para un juego nuevo: añadir un módulo en `supabase/functions/ia/juegos/` y registrarlo en `mod.ts`.
+- Para un juego nuevo: añadir un módulo en `supabase/functions/ia/juegos/` que cumpla la interfaz `ModuloJuego` de `mod.ts` (`consultas`, `contexto`, `prompt`, `parsear`, `validar`, `systemVerificador`, `promptVerificacion`, `guardar`, `resumen`, `etiqueta`, `esquema`, `maxN`) y registrarlo allí. `generar` acepta `opciones` propias del juego (p. ej. `{dificultad, tipo}` en Caras y Gestos).
+- Caras y Gestos: banco inicial de ~180 palabras y caras (`data/caras_y_gestos/palabras.json`, importado como aprobado con origen `migracion` para revisarlo en su administración `web/juegos/caras-y-gestos/admin.html`). e2e de su administración: `web/juegos/caras-y-gestos/test/e2e/admin.mjs` (enciende `scripts/mock-ia.mjs` si hace falta).
+- Caras y Gestos, partida (entrega 2): anfitrión `index.html`, pantalla pública `publico.html` y celular `jugador.html?sala=CÓDIGO` (registro, palabra privada del actor, juicio Acertaron/Saltar). La palabra en juego solo viaja por el canal privado del actor (`crearCanalPrivado`); la TV y los demás celulares reciben la instantánea pública, que nunca la trae. Pruebas: `node --test web/juegos/caras-y-gestos/test/*.test.mjs` (39) y e2e `web/juegos/caras-y-gestos/test/e2e/partida.mjs` (anfitrión + TV + 3 celulares, vigila las tramas de red del celular espectador) y `ritmo-tv.mjs` (huecos y desborde de la TV en 7 tamaños). Limitación conocida: el `jugadorId` de cada celular viaja una vez por la sala al registrarse (así lo define el diseño); quien esté conectado a la sala en ese instante podría suscribirse a ese canal privado.
+- Caras y Gestos, variantes (entrega 3): en la configuración del anfitrión se elige el **modo** (varias palabras en el tiempo del turno, o una sola palabra por turno con su reloj), el **final** (por rondas o cuando un equipo llega a la **meta** de puntos, 20 por defecto: se decide al cerrar una ronda completa y, si empatan arriba, hay rondas de desempate de una palabra por equipo), el **rebote** (al acabarse el tiempo con una palabra en curso, el otro equipo tiene `reboteSeg` segundos para robarla por la mitad de sus puntos, redondeo hacia arriba y sin bono), el **bono de rapidez** (`bonoSeg`) y las **modalidades** (gestos y cara, solo sonidos, una palabra de pista y caras/emojis con las palabras de tipo `cara`), al azar entre las marcadas o fija. La modalidad se muestra a quien actúa y a la TV; la palabra (y su emoji) sigue viajando solo por el canal privado del actor. Pruebas: `node --test web/juegos/caras-y-gestos/test/*.test.mjs` (72) y e2e `web/juegos/caras-y-gestos/test/e2e/variantes.mjs` (modo palabra, fin por puntos con desempate, rebote, cada modalidad y privacidad por tramas de red); `ritmo-tv.mjs` mide también la TV con los estados nuevos (rebote, robo, caras, desempate, resumen con robo) y la auditoría de diseño cubre las pantallas nuevas.
 
 Pruebas: `node --test test/ia.test.mjs` (lógica), `node scripts/mock-ia.mjs` (proveedor falso, llave `sk-test-123`, URL base desde Docker `http://host.docker.internal:55999/v1`).
 

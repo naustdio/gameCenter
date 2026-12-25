@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administrar palabras — Caras y Gestos</title>
+  <link rel="stylesheet" href="../../shared/gc.css">
+  <link rel="stylesheet" href="../../shared/admin.css">
+</head>
+<body>
+<section id="acceso" class="pantalla activa">
+  <h2>Administrar palabras</h2>
+  <form id="form-login" class="panel ancho">
+    <label>Correo de administrador<input name="email" type="email" required autocomplete="email"></label>
+    <div class="botones"><button class="btn grande">Enviarme el enlace</button><a class="btn" href="../../">Volver al Game Center</a></div>
+    <p id="login-msg" class="aviso"></p>
+  </form>
+</section>
+
+<section id="panel" class="pantalla">
+  <h2>Administrar palabras — Caras y Gestos</h2>
+  <div class="barra-admin"><span id="quien"></span><div class="grupo"><button class="btn" id="btn-salir">Salir</button><a class="btn" href="../../admin/">Game Center</a></div></div>
+  <div class="tabs" id="tabs">
+    <button class="btn" data-tab="pendiente">Pendientes</button>
+    <button class="btn" data-tab="aprobada">Aprobadas</button>
+    <button class="btn" data-tab="rechazada">Rechazadas</button>
+    <button class="btn" data-tab="nueva">Nueva palabra</button>
+    <button class="btn" data-tab="ia">Generar con IA</button>
+  </div>
+  <p id="msg"></p>
+
+  <div id="vista-lista">
+    <div class="filtros">
+      <input id="f-texto" placeholder="Buscar palabra" aria-label="Buscar palabra">
+      <select id="f-categoria" aria-label="Categoría"><option value="">Todas las categorías</option></select>
+      <select id="f-dificultad" aria-label="Dificultad">
+        <option value="">Todos los niveles</option><option value="facil">Fácil</option><option value="media">Media</option><option value="dificil">Difícil</option>
+      </select>
+      <select id="f-tipo" aria-label="Tipo">
+        <option value="">Palabras y caras</option><option value="general">Solo palabras</option><option value="cara">Solo caras</option>
+      </select>
+    </div>
+    <p id="conteo" style="text-align:center"></p>
+    <div id="lista" class="lista"></div>
+  </div>
+
+  <div id="vista-ia" class="lista" hidden>
+    <p style="text-align:center">Los proveedores de IA y el buscador web se configuran en la <a href="../../admin/" style="color:var(--dorado)">administración del Game Center</a>.</p>
+    <div class="panel ancho">
+      <h3>Reglas de generación — Caras y Gestos <small id="reglas-version"></small></h3>
+      <form id="form-reglas" class="lista">
+        <textarea name="contenido" rows="14" style="width:100%;font:inherit;padding:8px;border-radius:8px"></textarea>
+        <div class="botones"><button class="btn">Guardar como nueva versión</button></div>
+      </form>
+    </div>
+
+    <div class="panel ancho">
+      <h3>Generar palabras</h3>
+      <form id="form-gen" class="lista">
+        <div class="fila">
+          <label>Cantidad (1 a 20)<input name="n" type="number" min="1" max="20" value="10"></label>
+          <label>Proveedor<select name="proveedor_id" id="gen-prov"></select></label>
+        </div>
+        <div class="fila">
+          <label>Dificultad<select name="dificultad"><option value="">Repartida</option><option value="facil">Fácil</option><option value="media">Media</option><option value="dificil">Difícil</option></select></label>
+          <label>Tipo<select name="tipo"><option value="">Palabras y caras</option><option value="general">Solo palabras</option><option value="cara">Solo caras</option></select></label>
+        </div>
+        <fieldset><legend>Categorías (ninguna = variadas)</legend><div id="gen-categorias" class="chips"></div></fieldset>
+        <label class="check"><input type="checkbox" name="verificar" checked> Segunda pasada de verificación</label>
+        <div class="botones"><button class="btn grande" id="gen-btn">Generar</button></div>
+        <div id="gen-res" class="lista"></div>
+      </form>
+    </div>
+  </div>
+
+  <form id="form-nueva" class="panel ancho" hidden>
+    <label>Palabra o frase<input name="texto" required minlength="2" maxlength="60"></label>
+    <div class="fila">
+      <label>Dificultad<select name="dificultad"><option value="facil">Fácil</option><option value="media">Media</option><option value="dificil">Difícil</option></select></label>
+      <label>Tipo<select name="tipo" id="n-tipo"><option value="general">Palabra</option><option value="cara">Cara (con emoji)</option></select></label>
+    </div>
+    <label id="n-emoji-l" hidden>Emoji de la cara<input name="emoji" id="n-emoji" maxlength="16" placeholder="😮"></label>
+    <fieldset><legend>Categoría</legend>
+      <label>Elige una<select name="categoria" id="n-categoria"></select></label>
+      <label>O crea una nueva (opcional)<input name="nueva_categoria" maxlength="40"></label></fieldset>
+    <label class="check"><input type="checkbox" name="aprobar" checked> Aprobar al guardar (si no, queda pendiente)</label>
+    <div class="botones"><button class="btn grande">Guardar palabra</button></div>
+  </form>
+</section>
+<script type="module" src="js/admin.js?v=1"></script>   <!-- súbele el número al cambiar admin.js para saltar la caché del navegador -->
+</body>
+</html>

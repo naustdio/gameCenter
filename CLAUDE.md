@@ -5,6 +5,7 @@ Plataforma que reúne juegos en **un solo sitio** (`web/`), **una instancia de S
 ## Estado (completo y publicado en `main`)
 Catálogo + administración común (juegos e IA) · banco de preguntas por temáticas con aprobación · IA con proveedor intercambiable (llaves cifradas en Vault, función Edge `ia`) · sala en línea para la TV (Supabase Realtime) · cara a cara con zumbadores (teclado, botones y celulares) · ronda final.
 Flujo guiado de 100 Mexicanos (publicado): registro de integrantes y capitanes (anfitrión o celulares), barra de pasos con "qué sigue", cara a cara con reloj de 5 s y siguientes integrantes si nadie acierta, turnos por integrante con reloj, strike por tiempo, robo y cierre automáticos, siguiente ronda auto/manual, modo libre (`modoGuiado:false`), ronda final con "pasar y volver" y jugadores del registro. Detalle y decisiones en `odd/tasks/flujo-guiado.md`. Pruebas: `node --test web/juegos/cien-mexicanos/test/*.test.mjs` (106) y los e2e de `web/juegos/cien-mexicanos/test/e2e/` + `web/test/e2e/` (Playwright solo en el scratchpad de la sesión).
+Caras y Gestos (rama `juego/caras-y-gestos`, sin unir a `main`): datos, IA y administración (E1), juego base (E2: registro, turnos de tiempo con palabra privada en el celular del actor, juez doble, TV con revelado, fin por rondas) y variantes (E3: modo palabra, fin por puntos con desempate, rebote, modalidades con caras/emojis, bono ajustable y sonidos reutilizados); detalle en `odd/tasks/caras-y-gestos.md`. Falta probarlo con TV y celulares físicos y decidir la unión a `main`.
 Ideas pendientes: sembrar más preguntas de encuesta con la IA; **Basta digital** (otro juego, rama y carpeta propias); probar con TV/celulares físicos en cada cambio grande.
 
 ## Despliegue
@@ -16,6 +17,7 @@ Plan y pasos en `docs/DESPLIEGUE.md` (Cloudflare Pages para `web/` + Supabase en
 - Administrador local: `scripts/crear-admin.sh <correo>`; el enlace de acceso llega a Mailpit (`http://127.0.0.1:55324`).
 - Tras editar `supabase/functions/`: `docker restart supabase_edge_runtime_game-center`.
 - Diseño: tras cambios de interfaz correr `web/test/e2e/auditoria-diseno.mjs` (0 hallazgos esperado: sin encimados ni botones pegados, áreas táctiles de 44 px en celular). Los estilos comunes están en `web/shared/gc.css` y `admin.css`; `details` no respeta `gap` de grid (se separa a mano).
+- Piezas genéricas en `web/shared/` (`sala.js` con prefijo por juego y canal privado, `audio.js`, `confetti.js`, `cola.js`, `almacen.js`); 100 Mexicanos las reexporta desde sus `js/` con las mismas rutas. Pruebas: `node --test web/shared/test/*.test.mjs`.
 - Pruebas: `node --test web/juegos/cien-mexicanos/test/*.test.mjs`, `node --test test/ia.test.mjs`, pgTAP con `docker exec` + psql (ver README), y navegador real con Playwright (`test/e2e/*.mjs`; instalar Playwright fuera del proyecto, ver README).
 
 ## Reglas de trabajo acordadas con el usuario

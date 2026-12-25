@@ -1,12 +1,10 @@
 import { validarPregunta } from './questions.js';
 import { ENV } from './env.js';
+import { store } from '../../../shared/almacen.js';
 
 const CLAVE_CUSTOM = 'mx_preguntas_custom';
 
-export const store = {
-  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
-  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* modo privado */ } },
-};
+export { store };
 
 const CLAVE_CACHE = 'mx_banco_cache';
 export const estadoBanco = { origen: 'local', tematicas: {} };   // origen: 'supabase' | 'cache' | 'local'

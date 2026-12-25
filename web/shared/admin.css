@@ -16,3 +16,16 @@
 .barra-admin .grupo { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; }
 .tabs { gap:10px; margin:16px 0; }
 #msg { margin:0 0 12px; }
+
+/* Generar con IA: los paneles ocupan todo el ancho disponible, los resultados respiran y las categorías se pueden tocar con el dedo */
+#vista-ia > .panel { width:100%; }
+#gen-res { margin:0; }
+#gen-res ul { margin:0; padding-left:22px; display:grid; gap:6px; }
+#gen-categorias { gap:10px 18px; }
+@media (max-width:640px) { #gen-categorias label.check { min-height:44px; } }
+
+/* Tarjetas de palabras/preguntas con aire: separación de 10px o más entre título, etiquetas y botones */
+.tarjeta { gap:10px; padding:14px 18px; }
+.chips { gap:8px; }
+.acciones { gap:10px; }
+.filtros { gap:10px; }

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Jugador — Caras y Gestos</title>
+  <link rel="stylesheet" href="../../shared/gc.css">
+  <link rel="stylesheet" href="css/juego.css">
+</head>
+<body class="vista-jugador">
+<canvas id="confetti"></canvas>
+
+<main id="codigo" class="pantalla">
+  <h1 class="titulo-juego">Caras y Gestos</h1>
+  <form id="form-codigo" class="panel ancho">
+    <label>Código de sala (lo muestra el anfitrión)
+      <input name="sala" maxlength="6" autocomplete="off" autocapitalize="characters" required style="text-transform:uppercase;font-size:2rem;text-align:center;letter-spacing:.3em">
+    </label>
+    <p id="codigo-msg" class="aviso" hidden></p>
+    <div class="botones"><button class="btn grande">Entrar</button></div>
+  </form>
+</main>
+
+<main id="equipo" class="pantalla">
+  <h2>¿En qué equipo juegas?</h2>
+  <div class="botones elige-equipo">
+    <button class="btn grande" data-eq="0">Equipo 1</button>
+    <button class="btn grande" data-eq="1">Equipo 2</button>
+  </div>
+  <a href="#" id="solo-mirar" class="enlace-sin">Solo quiero mirar la partida</a>
+</main>
+
+<main id="nombre" class="pantalla">
+  <h2 id="n-equipo">Registro</h2>
+  <form id="form-nombre" class="panel ancho">
+    <label for="rnombre">Tu nombre
+      <input id="rnombre" name="nombre" maxlength="24" autocomplete="off" autocapitalize="words" required>
+    </label>
+    <p id="n-msg" class="aviso" role="status" hidden></p>
+    <div class="botones"><button class="btn grande" id="n-boton">Registrarme</button></div>
+  </form>
+  <a href="#" id="n-sin" class="enlace-sin">Entrar sin nombre</a>
+  <a href="#" id="n-cambiar" class="enlace-sin">Cambiar de equipo</a>
+</main>
+
+<main id="espera" class="pantalla">
+  <h2 id="e-equipo" class="e-equipo"></h2>
+  <p id="e-quien" class="zquien"></p>
+  <section id="e-tarjeta" class="panel e-tarjeta">
+    <p id="e-info" class="e-info"></p>
+    <div id="e-puntos" class="e-puntos"></div>
+    <ul id="e-lista" class="palabras" hidden></ul>
+  </section>
+  <p id="e-aviso" class="aviso" role="status" hidden></p>
+  <a href="#" id="e-cambiar" class="enlace-sin" hidden>Cambiar mi nombre</a>
+  <p id="e-conexion" class="aviso"></p>
+</main>
+
+<main id="turno" class="pantalla">
+  <div id="v-prep" class="vista">
+    <h2 class="v-titulo">¡Te toca actuar!</h2>
+    <p class="v-sub" id="v-prep-info"></p>
+    <span id="v-prep-mod" class="pildora"></span>
+    <p class="v-reglas" id="v-prep-regla"></p>
+    <button class="btn grande gigante" id="btn-listo">¡Estoy listo!</button>
+  </div>
+  <div id="v-cuenta" class="vista" hidden>
+    <div id="cuenta-num" class="cuenta-num">3</div>
+    <p class="v-sub">Prepárate…</p>
+  </div>
+  <div id="v-espera" class="vista" hidden>
+    <div class="v-sub grande-msg">Buscando tu palabra…</div>
+  </div>
+  <div id="v-palabra" class="vista" hidden>
+    <div class="p-cab"><span id="p-nivel" class="pildora"></span><span id="p-reloj" class="reloj en-linea"></span></div>
+    <div id="p-texto" class="p-texto"><span id="p-emoji" class="p-emoji" hidden></span><span id="p-palabra"></span></div>
+    <p id="p-regla" class="v-reglas"></p>
+    <p id="p-nota" class="p-nota"></p>
+    <div class="p-botones">
+      <button class="btn verde grande" id="p-acierto">Acertaron</button>
+      <button class="btn rojo grande" id="p-salto">Saltar</button>
+    </div>
+  </div>
+  <div id="v-fin" class="vista" hidden>
+    <h2 class="v-titulo" id="f-titulo"></h2>
+    <p class="v-sub" id="f-detalle"></p>
+    <ul id="f-lista" class="palabras"></ul>
+    <p class="v-reglas">Espera: el anfitrión pasa al siguiente turno.</p>
+  </div>
+</main>
+<script type="module" src="js/jugador.js"></script>
+</body>
+</html>
