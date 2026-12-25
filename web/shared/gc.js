@@ -37,7 +37,8 @@ export function conIcono(el, nombre, texto = '', despues = false) {
   el.replaceChildren(...(despues ? [texto, ' ', i] : texto ? [i, ' ' + texto] : [i]));
   return el;
 }
-export function boton(txt, clase, fn) { return Object.assign(document.createElement('button'), { className: 'btn ' + clase, textContent: txt, onclick: fn }); }
+// type=button: si el botón vive dentro de un <form> (p. ej. el resultado de generar con IA) no debe enviarlo otra vez.
+export function boton(txt, clase, fn) { return Object.assign(document.createElement('button'), { type: 'button', className: 'btn ' + clase, textContent: txt, onclick: fn }); }
 
 // Texto de ayuda con enlace (se arma con DOM, sin HTML interpolado).
 export function ayudaLlave(el, texto, url, extra = '') {

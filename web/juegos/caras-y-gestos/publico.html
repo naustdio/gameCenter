@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Caras y Gestos — Pantalla</title>
+  <link rel="stylesheet" href="../../shared/gc.css">
+  <link rel="stylesheet" href="css/juego.css">
+</head>
+<body class="vista-publica">
+<canvas id="confetti"></canvas>
+<div id="aviso" class="aviso-pantalla" hidden><div class="aviso-txt">¡TIEMPO!</div></div>
+<button id="activar" class="btn grande">Haz clic para activar el sonido</button>
+<div id="barra" class="barra" hidden>
+  <ol id="pasos" class="pasos" aria-label="Pasos de la partida"></ol>
+  <p id="que-sigue" class="que-sigue"></p>
+</div>
+
+<main id="espera" class="pantalla activa">
+  <h1 class="titulo-juego">Caras y Gestos</h1>
+  <p id="espera-msg"><span id="espera-txt">Esperando al anfitrión…</span> sala <b id="sala"></b></p>
+  <p id="conexion" class="aviso"></p>
+  <div id="roster" class="roster" hidden></div>
+</main>
+
+<main id="codigo" class="pantalla">
+  <h1 class="titulo-juego">Caras y Gestos</h1>
+  <form id="form-codigo" class="panel ancho">
+    <label>Escribe el código de sala que aparece en la pantalla del anfitrión
+      <input name="sala" maxlength="6" autocomplete="off" autocapitalize="characters" required style="text-transform:uppercase;font-size:2rem;text-align:center;letter-spacing:.3em">
+    </label>
+    <p id="codigo-msg" class="aviso" hidden></p>
+    <div class="botones"><button class="btn grande">Entrar</button></div>
+  </form>
+</main>
+
+<main id="juego" class="pantalla">
+  <header class="marcador"><div id="familias" class="familias"></div></header>
+  <div class="centro">
+    <span id="ronda" class="pildora"></span>
+    <span id="reloj" class="reloj en-linea" hidden></span>
+    <span id="modalidad" class="pildora"></span>
+    <span id="aciertos" class="pildora"></span>
+  </div>
+  <section id="turno-card" class="turno-card">
+    <span id="t-tag" class="turno-tag"></span>
+    <b id="t-actor" class="turno-actor"></b>
+    <span id="t-equipo" class="turno-equipo"></span>
+  </section>
+  <section id="revela" class="revela">
+    <span id="rev-tag" class="rev-tag"></span>
+    <div class="rev-fila"><b id="rev-texto" class="rev-texto"></b><span id="rev-pts" class="rev-pts" hidden></span></div>
+    <ul id="rev-lista" class="palabras"></ul>
+  </section>
+  <section id="cierre-pub" class="cierre-pub" hidden>
+    <div class="cierre-texto"></div>
+    <div class="cierre-detalle"></div>
+    <ul class="palabras"></ul>
+    <div class="cierre-cuenta"></div>
+  </section>
+</main>
+
+<main id="final" class="pantalla">
+  <h2>¡Fin del juego!</h2>
+  <p id="ganador" class="ganador"></p>
+  <div id="resumen" class="familias final-equipos"></div>
+</main>
+<script type="module" src="js/publico.js"></script>
+</body>
+</html>

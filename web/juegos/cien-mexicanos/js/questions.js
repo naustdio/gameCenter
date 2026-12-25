@@ -1,4 +1,5 @@
-// Cola de preguntas: baraja sin repetir y persiste lo ya jugado.
+// Preguntas de 100 Mexicanos: validación y cola (la cola genérica está en shared/cola.js).
+import { barajar, ColaPreguntas as ColaGenerica } from '../../../shared/cola.js';
 
 export function validarPregunta(q) {
   const errores = [];
@@ -17,60 +18,9 @@ export function validarPregunta(q) {
   return errores;
 }
 
-export function barajar(arr, rnd = Math.random) {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
+export { barajar };
 
-export class ColaPreguntas {
-  /**
-   * @param {object[]} pool preguntas iniciales
-   * @param {{get(k):string|null,set(k,v):void}|null} storage donde se guardan los títulos ya jugados
-   * @param {() => Promise<object[]>|null} rellenar se llama cuando se agota el pool (p. ej. IA)
-   */
-  constructor(pool, { storage = null, clave = 'jugadas', rellenar = null, rnd = Math.random } = {}) {
-    this.pool = [];
-    this.rnd = rnd;
-    this.storage = storage;
-    this.clave = clave;
-    this.rellenar = rellenar;
-    this.jugadas = new Set(this._leer());
-    this.agregar(pool);
-  }
-
-  _leer() {
-    try { return JSON.parse(this.storage?.get(this.clave) || '[]'); } catch { return []; }
-  }
-  _guardar() { this.storage?.set(this.clave, JSON.stringify([...this.jugadas])); }
-
-  agregar(qs) {
-    const existentes = new Set(this.pool.map(q => q.titulo));
-    for (const q of qs) if (!existentes.has(q.titulo) && validarPregunta(q).length === 0) { this.pool.push(q); existentes.add(q.titulo); }
-  }
-
-  pendientes() { return this.pool.filter(q => !this.jugadas.has(q.titulo)); }
-
-  async siguiente() {
-    let libres = this.pendientes();
-    if (!libres.length && this.rellenar) {
-      try { this.agregar(await this.rellenar()); } catch { /* sin red: se reutiliza el banco */ }
-      libres = this.pendientes();
-    }
-    if (!libres.length) {            // ciclo completo: reinicia sin repetir la última
-      const ultima = this.ultima;
-      this.jugadas.clear();
-      libres = this.pool.filter(q => q.titulo !== ultima?.titulo);
-      if (!libres.length) libres = [...this.pool];
-    }
-    if (!libres.length) return null;
-    const q = libres[Math.floor(this.rnd() * libres.length)];
-    this.jugadas.add(q.titulo);
-    this.ultima = q;
-    this._guardar();
-    return q;
-  }
+// La cola es la genérica (shared/cola.js) con la clave 'titulo' y la validación de preguntas de 100 Mexicanos.
+export class ColaPreguntas extends ColaGenerica {
+  constructor(pool, opts = {}) { super(pool, { campoClave: 'titulo', validar: validarPregunta, ...opts }); }
 }

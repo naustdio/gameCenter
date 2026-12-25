@@ -10,6 +10,11 @@ function respuesta(system, user) {
   if (system.includes('VERIFICADOR')) return JSON.stringify({ descartar: [{ indice: 1, motivo: 'ambigua (mock)' }] });
   if (system.includes('OK.')) return 'OK';
   const t = Date.now();
+  if (system.includes('Caras y Gestos')) return '```json\n' + JSON.stringify({ palabras: [
+    { texto: `Asombrado ${t}`, categoria: 'caras-y-emociones', dificultad: 'facil', tipo: 'cara', emoji: '😲', confianza: 'baja', nota: 'mock', fuentes: [] },
+    { texto: `Pulpo bailarín ${t}`, categoria: 'animales', dificultad: 'media', tipo: 'general', emoji: null, confianza: 'baja', nota: 'mock', fuentes: [] },
+    { texto: `Palabra sin categoría ${t}`, categoria: 'inventada', dificultad: 'facil', tipo: 'general', emoji: null, confianza: 'baja', nota: 'mock', fuentes: [] },
+  ] }) + '\n```';
   return '```json\n' + JSON.stringify({ preguntas: [
     q(`Nombra algo que se come en Navidad (${t}-a)`, [40, 25, 15, 10, 5]),
     q(`Nombra algo que se come en una fiesta (${t}-b)`, [38, 24, 16, 12, 6]),
